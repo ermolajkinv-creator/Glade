@@ -109,6 +109,8 @@ internal object ModelTransfer {
                 if (revision == old.revision) R.string.model_stopped else R.string.model_saved
             } catch (e: ModelError) {
                 e.res
+            } catch (_: MissingChatTemplate) {
+                R.string.model_needs_chat
             } catch (_: IllegalArgumentException) {
                 R.string.model_invalid
             } catch (_: Exception) {

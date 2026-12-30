@@ -30,7 +30,7 @@
 
 1. Открой **Чат → Выбери модель**. Если доступен Gemini Nano, выбери AICore. На некоторых телефонах Android предложит загрузить модель.
 2. Для локального GGUF на 64-битном ARM или x86 нажми **Скачать**. TerraK запросит подтверждение, загрузит [Qwen2.5 0.5B Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) с Hugging Face и проверит SHA‑256. Это отдельная загрузка около 491 МБ. Для замены модели нужно место и под старый, и под новый файл.
-3. Если уже есть совместимый файл, нажми **Импортировать GGUF** и выбери его через системный диалог. Поддерживаются одиночные файлы GGUF v2/v3 с известными движку архитектурой и типами тензоров. Выбирай только проверенные файлы. Закрытое хранилище TerraOne не переносится автоматически.
+3. Если уже есть совместимый файл, нажми **Импортировать GGUF** и выбери его через системный диалог. Поддерживаются одиночные файлы GGUF v2/v3 с шаблоном диалога (Instruct или Chat) и известными движку архитектурой и типами тензоров. Выбирай только проверенные файлы. Закрытое хранилище TerraOne не переносится автоматически.
 4. Вернись к вопросу. Ответ генерируется на устройстве. На ARM64 можно включить попытку запуска на GPU через Vulkan. При ошибке инициализации движок пробует CPU. Доступность AICore, скорость и размер модели зависят от телефона.
 
 Можно выбрать один из 12 режимов TerraCode или нажать **+** рядом с режимами и задать свои инструкции. Отправь отдельной строкой `/study`, `/plan`, `/code` или `/exit`, чтобы сменить режим или выйти из него. В памяти приложения остаются 12 последних пар сообщений. В новый запрос попадают до трёх последних пар с учётом длины. Корзина очищает историю после подтверждения.
@@ -100,7 +100,7 @@ Open **TerraK Studio → Home → Pixel → Apply** to switch to the new design.
 
 ### Built-in TerraCode
 
-Swipe right on an empty part of the home screen and choose **Chat → Choose a model**. Select Gemini Nano through AICore on supported devices, download the optional 491 MB Qwen2.5 0.5B Instruct Q4_K_M model, or import a trusted single-file GGUF v2/v3. Local GGUF requires 64-bit ARM or x86. ARM64 can try Vulkan before CPU. Model weights stay separate from the launcher APK. No TerraOne installation is required.
+Swipe right on an empty part of the home screen and choose **Chat → Choose a model**. Select Gemini Nano through AICore on supported devices, download the optional 491 MB Qwen2.5 0.5B Instruct Q4_K_M model, or import a trusted single-file GGUF v2/v3 with an embedded chat template. Local GGUF requires 64-bit ARM or x86. ARM64 can try Vulkan before CPU. Model weights stay separate from the launcher APK. No TerraOne installation is required.
 
 Choose from 12 TerraCode modes, type `/study`, `/code`, `/plan` or `/exit` on its own line, or create a custom instruction. The app stores the last 12 exchanges locally and sends up to three recent exchanges to the on-device model. Use the trash icon to clear them.
 

@@ -13,16 +13,21 @@ class TerraGgufTest {
     @get:Rule val folder = TemporaryFolder()
 
     // Two small F32 tensors and an array of tokenizer strings, including an empty token.
-    private fun fixture(version: Int = 3, start: Long = 32, width: Long = 8): File {
+    private fun fixture(version: Int = 3, start: Long = 32, width: Long = 8, template: String? = "chat"): File {
         val b = ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN)
         fun text(value: String) {
             val encoded = value.encodeToByteArray()
             b.putLong(encoded.size.toLong()).put(encoded)
         }
-        b.putInt(0x46554747).putInt(version).putLong(2).putLong(2)
+        b.putInt(0x46554747).putInt(version).putLong(2).putLong(if (template == null) 2L else 3L)
         text("general.architecture")
         b.putInt(8)
         text("llama")
+        if (template != null) {
+            text("tokenizer.chat_template")
+            b.putInt(8)
+            text(template)
+        }
         text("tokenizer.ggml.tokens")
         b.putInt(9).putInt(8).putLong(3)
         text("A")
@@ -34,6 +39,12 @@ class TerraGgufTest {
         }
         val end = (b.position() + 31) / 32 * 32 + 64
         return folder.newFile().also { it.writeBytes(b.array().copyOf(end)) }
+    }
+
+    @Test fun noChatTemplateCannotReplaceAWorkingModel() {
+        for (invalid in listOf(null, "", "   ")) {
+            assertThrows(MissingChatTemplate::class.java) { checkTerraGguf(fixture(template = invalid)) }
+        }
     }
 
     @Test fun smallCompleteFiles() {

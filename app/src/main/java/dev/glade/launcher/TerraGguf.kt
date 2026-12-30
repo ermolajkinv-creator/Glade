@@ -21,6 +21,8 @@ internal fun checkTerraGguf(file: File, checkCancelled: () -> Unit = {}) {
     }
 }
 
+internal class MissingChatTemplate : IllegalArgumentException("Expected a GGUF chat model")
+
 private class GgufReader(
     private val input: DataInputStream,
     private val size: Long,
@@ -29,6 +31,7 @@ private class GgufReader(
     private var offset = 0L
     private var alignment = 32
     private var architecture = false
+    private var hasTemplate = false
 
     private fun int(): Int {
         offset += 4
@@ -89,6 +92,15 @@ private class GgufReader(
                     require(type == 8 && string().isNotBlank())
                     architecture = true
                 }
+                "tokenizer.chat_template" -> {
+                    require(type == 8)
+                    val length = long()
+                    require(length in 0..1_048_576)
+                    val text = ByteArray(length.toInt())
+                    input.readFully(text)
+                    offset += length
+                    hasTemplate = text.decodeToString().isNotBlank()
+                }
                 "general.alignment" -> {
                     require(type == 4)
                     alignment = int()
@@ -102,6 +114,9 @@ private class GgufReader(
             }
         }
         require(architecture)
+        // The native chat entry point requires a template even on base models
+        // that are otherwise well-formed. Reject these before swapping files.
+        if (!hasTemplate) throw MissingChatTemplate()
         val ranges = ArrayList<LongRange>(tensors.toInt())
         val names = HashSet<String>()
         repeat(tensors.toInt()) {
