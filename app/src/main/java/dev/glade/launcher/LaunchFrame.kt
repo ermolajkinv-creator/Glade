@@ -30,11 +30,23 @@ internal fun Split.launchPane(size: Size, density: Float, origin: Rect): Rect? {
         ?: info?.area()?.takeIf { it.contains(origin.center) }
 }
 
-internal fun launchBounds(effect: LaunchEffect, origin: Rect, pane: Rect, time: Float, returning: Boolean = false): Rect {
+// Begin a reversal at the exact geometry and opacity of the last opening
+// frame, including a Home gesture that interrupted the expansion.
+private fun openingTravel(t: Float) = 1f - (1f - t) * (1f - t) * (1f - t)
+private fun remaining(t: Float, from: Float) = if (from > 0f) (t / from).smooth() else 0f
+
+internal fun launchCover(effect: LaunchEffect, t: Float, returning: Boolean, from: Float = 1f): Float {
+    fun reveal(time: Float) = if (effect == LaunchEffect.DISSOLVE) time.smooth() else (time * 6f).smooth()
+    return if (returning) reveal(from) * remaining(t, from) else reveal(t)
+}
+
+internal fun launchBounds(
+    effect: LaunchEffect, origin: Rect, pane: Rect, time: Float, returning: Boolean = false, from: Float = 1f
+): Rect {
     val t = time.coerceIn(0f, 1f)
     // Give the icon time to settle on return. Reversing the opening
     // curve verbatim would squeeze most of that travel into its last frames.
-    val travel = if (returning) t.smooth() else 1f - (1f - t) * (1f - t) * (1f - t)
+    val travel = if (returning) openingTravel(from) * remaining(t, from) else openingTravel(t)
     return when (effect) {
         LaunchEffect.MORPH -> {
             // Centre travels on a short arc. Width leads height very slightly.
@@ -61,20 +73,19 @@ private val launchLight = Brush.linearGradient(
 
 internal fun DrawScope.drawLaunchFrame(
     style: Appearance, origin: Rect, pane: Rect, progress: Float, returning: Boolean,
-    surface: Color, accent: Color, glyph: DrawScope.(Offset, Float, Float) -> Unit
+    surface: Color, accent: Color, from: Float = 1f, glyph: DrawScope.(Offset, Float, Float) -> Unit
 ) {
     if (pane.isEmpty || origin.isEmpty || progress <= 0f) return
     val t = progress.coerceIn(0f, 1f)
     val effect = style.launchEffect
-    val card = launchBounds(effect, origin, pane, t, returning)
+    val card = launchBounds(effect, origin, pane, t, returning, from)
     val side = min(origin.width, origin.height)
     val radius = if (effect == LaunchEffect.DISSOLVE) 0f else {
         val start = if (style.shape == IconShape.CIRCLE) side / 2 else side * .28f
         mix(start, min(32.dp.toPx(), pane.minDimension * .14f), (t * 3f).smooth()) *
             (1f - ((t - .55f) / .45f).smooth())
     }
-    val reveal = if (effect == LaunchEffect.DISSOLVE) t.smooth() else (t * 6f).smooth()
-    val cover = reveal * if (returning) .78f * (1f - .53f * t) else 1f
+    val cover = launchCover(effect, t, returning, from)
     val tint = lerp(surface, accent, .10f + .20f * (1f - t))
     val target = min(pane.minDimension * .36f, side.coerceIn(64.dp.toPx(), 90.dp.toPx()))
     val iconSize = mix(side, target, (t * 1.6f).smooth()) * (1f + .11f * 4f * t * (1f - t))
@@ -131,7 +142,7 @@ internal fun FlightLayer(flight: Flight, returning: Boolean) {
     }
     Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = flight.opacity }) {
         val pane = split.launchPane(size, density.density, origin) ?: return@Canvas
-        drawLaunchFrame(style, origin, pane, flight.progress, returning, palette.surface, accent) { pos, side, opacity ->
+        drawLaunchFrame(style, origin, pane, flight.progress, returning, palette.surface, accent, flight.start) { pos, side, opacity ->
             if (bitmap == null) drawCircle(accent, side * .35f, pos, opacity)
             else withTransform({
                 translate(pos.x - side / 2, pos.y - side / 2)

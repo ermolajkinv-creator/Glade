@@ -3,6 +3,7 @@ package dev.glade.launcher
 import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Build
+import android.window.SplashScreen
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
@@ -91,12 +92,17 @@ internal fun launchHandler(model: LauncherViewModel): (AppEntry) -> Unit {
         )
         fun open(animated: Boolean): Boolean {
             val options = if (animated) {
-                val enter = when (style.launchEffect) {
-                    LaunchEffect.MORPH -> R.anim.terrak_reveal
-                    LaunchEffect.LIFT -> R.anim.terrak_lift
-                    LaunchEffect.DISSOLVE -> R.anim.terrak_dissolve
-                }
-                ActivityOptions.makeCustomAnimation(context, enter, R.anim.terrak_hold).toBundle()
+                // The Compose layer owns all geometry. Moving the Android
+                // window again restarts the zoom / slide on top of that layer.
+                ActivityOptions.makeCustomAnimation(
+                    context, R.anim.terrak_dissolve, R.anim.terrak_hold
+                ).apply {
+                    // We already showed the icon. Avoid a second animated splash
+                    // icon on cold starts where Android allows that choice.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR)
+                    }
+                }.toBundle()
             } else null
             return context.open(intent, options).also { ok -> if (ok) model.launched(entry.id) }
         }

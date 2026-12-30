@@ -2,6 +2,7 @@ package dev.glade.launcher
 
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -17,7 +18,7 @@ internal fun Appearance.animateLaunch() =
 internal val Appearance.launchMillis: Int
     get() = motion.duration(launchDuration.coerceIn(140, 320))
 
-internal class Flight(val id: String, val anchor: LaunchAnchor, val style: Appearance, start: Float) {
+internal class Flight(val id: String, val anchor: LaunchAnchor, val style: Appearance, val start: Float) {
     var progress by mutableFloatStateOf(start)
     var opacity by mutableFloatStateOf(1f)
 }
@@ -39,7 +40,7 @@ internal class LaunchMotion {
 
     val depth: Float get() = maxOf(
         outgoing?.flight?.let { launchDepth(it.progress) * it.opacity } ?: 0f,
-        returning?.let { launchDepth(it.progress) } ?: 0f
+        returning?.let { launchDepth(it.progress) * it.opacity } ?: 0f
     )
 
     fun cancelPending() {
@@ -59,7 +60,9 @@ internal class LaunchMotion {
         outgoing = null
         if (prior != null && prior.style.animateLaunch()) {
             val current = scene.anchors.find(prior.id, null) ?: prior.anchor
-            returning = Flight(prior.id, current, prior.style, prior.progress.coerceIn(.65f, 1f))
+            returning = Flight(prior.id, current, prior.style, prior.progress).also {
+                it.opacity = prior.opacity
+            }
         }
     }
 
@@ -75,6 +78,7 @@ internal class LaunchMotion {
 internal fun LaunchHost(scene: MotionScene, homeRequest: Int) {
     val motion = scene.motion
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val activity = LocalActivity.current
     DisposableEffect(lifecycle, motion) {
         motion.hosted = true
         val observer = LifecycleEventObserver { _, event ->
@@ -127,11 +131,18 @@ internal fun LaunchHost(scene: MotionScene, homeRequest: Int) {
                     } else motion.outgoing = null
                 }
             }
-            // In multi-window the other task can open without stopping Home.
-            // Retire the overlay there too, without waiting for another tap.
+            // In a normal handoff Home pauses while the target window is
+            // becoming visible. Keep the last frame until ON_STOP or ON_RESUME
+            // so a slow first draw cannot reveal the desktop between windows.
+            // In split screen or when Home stays resumed we must release it here.
             delay(65)
-            animate(1f, 0f, animationSpec = tween(90)) { a, _ -> flight.opacity = a }
-            if (motion.outgoing === outgoing) motion.outgoing = null
+            fun retireHere() = lifecycle.currentState == Lifecycle.State.RESUMED ||
+                activity?.isInMultiWindowMode == true
+            if (motion.outgoing !== outgoing || !retireHere()) return@LaunchedEffect
+            animate(1f, 0f, animationSpec = tween(90)) { a, _ ->
+                if (retireHere()) flight.opacity = a
+            }
+            if (motion.outgoing === outgoing && retireHere()) motion.outgoing = null
         }
     }
 }

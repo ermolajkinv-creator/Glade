@@ -83,7 +83,7 @@ internal fun LaunchPreview(style: Appearance, modifier: Modifier = Modifier) {
                     dock.top - side * .36f), alpha = if (i == 0) 1f else .5f) }
             }
             if (progress.value > 0f) drawLaunchFrame(style, Rect(icon, side / 2), Rect(Offset.Zero, size),
-                progress.value, returning, palette.surface, palette.primary, DrawScope::galleryGlyph)
+                progress.value, returning, palette.surface, palette.primary, glyph = DrawScope::galleryGlyph)
         }
     }
 }

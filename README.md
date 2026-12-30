@@ -1,8 +1,8 @@
 # TerraK
 
-[Скачать APK 2.3.0 · Download](https://github.com/ermolajkinv-creator/Glade/releases/tag/v2.3.0) · [English](#english) · [GPL-3.0](LICENSE)
+[Скачать APK 2.3.1 · Download](https://github.com/ermolajkinv-creator/Glade/releases/tag/v2.3.1) · [English](#english) · [GPL-3.0](LICENSE)
 
-Лаунчер для Android 8 и новее. TerraK продолжает Glade Home. Установи обновление поверх TerraK 2.0–2.2 или Glade Home 1.1–1.3, чтобы сохранить виджеты, папки, ярлыки и избранное. Тестовый Glade 1.0 использует другой пакет и остаётся отдельно.
+Лаунчер для Android 8 и новее. TerraK продолжает Glade Home. Установи обновление поверх TerraK 2.0–2.3.0 или Glade Home 1.1–1.3, чтобы сохранить виджеты, папки, ярлыки и избранное. Тестовый Glade 1.0 использует другой пакет и остаётся отдельно.
 
 **Попробовать** можно из списка приложений. Чтобы заменить основной рабочий стол, открой **шестерёнку → Стол → Выбрать основной лаунчер → TerraK**. Та же кнопка позволяет вернуться к прежнему лаунчеру.
 
@@ -21,7 +21,9 @@
   <img src="docs/gestures.png" height="384" alt="Жесты и предпросмотр эффекта в Студии" />
 </p>
 
-*Кадры TerraK с тестовыми приложениями «Музыка» и «Почта». Движение замедлено в четыре раза.*
+*Тест показывает анимацию лаунчера с замедлением в четыре раза. «Музыка» сворачивается, затем тест нажимает «Почту». Окна Android в запись не входят.*
+
+В версии 2.3.1 значок раскрывается один раз. TerraK просит Android плавно показать окно за 120 мс без дополнительного увеличения или сдвига. Если нажать «Домой» во время запуска, карточка начнёт сворачиваться с текущего размера и плавно исчезнет.
 
 Открой **Студия TerraK → Жесты → Анимации приложений**. Выбери «Из иконки», «Подъём» или «Проявление». Коснись миниатюры, чтобы повторить переход, затем нажми **Применить**. По умолчанию выбран первый эффект и длительность 220 мс. Ползунок меняет её от 140 до 320 мс. Режим «Быстро» делит время пополам.
 
@@ -103,7 +105,7 @@
 
 ## English
 
-TerraK is the next version of Glade Home. Install the signed APK over TerraK 2.0–2.2 or Glade Home 1.1–1.3 for an in-place update. Your existing wallpaper, icon choices, shortcuts, folders, widgets and favorites carry over. The original debug app uses a separate package.
+TerraK is the next version of Glade Home. Install the signed APK over TerraK 2.0–2.3.0 or Glade Home 1.1–1.3 for an in-place update. Your existing wallpaper, icon choices, shortcuts, folders, widgets and favorites carry over. The original debug app uses a separate package.
 
 Open **TerraK Studio → Home → Pixel → Apply** to switch to the new design. The gear, a downward swipe, or a long press on empty space opens customization. To use TerraK as your default, select **Home → Choose default launcher**.
 
@@ -116,6 +118,10 @@ Open **TerraK Studio → Home → Pixel → Apply** to switch to the new design.
 ### Parallel app animations
 
 [Watch the transition at quarter speed](docs/parallel.webp) · [Settings preview](docs/gestures.png)
+
+The demo shows the launcher layers. The test taps Mail while Music is returning to Home. Android app windows are outside the recording.
+
+In 2.3.1 the launcher requests a 120 ms fade for the incoming window without a second zoom or slide. If you interrupt a launch, the return starts at the same size and opacity and fades smoothly.
 
 Go to **TerraK Studio → Gestures → App animations**. Pick From icon, Lift or Dissolve, tap the preview to replay it, then choose **Apply**. The default is From icon at 220 ms. Set a duration between 140 and 320 ms, or halve it by choosing Fast. Return motion has its own switch.
 

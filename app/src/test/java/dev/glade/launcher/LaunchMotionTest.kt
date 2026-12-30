@@ -27,6 +27,23 @@ class LaunchMotionTest {
         }
     }
 
+    @Test fun returningFromAnyFramePreservesBoundsAndOnlyFadesOut() {
+        for (effect in LaunchEffect.entries) {
+            for (start in listOf(0f, .1f, .28f, .51f, .93f, 1f)) {
+                assertEquals(launchBounds(effect, icon, pane, start),
+                    launchBounds(effect, icon, pane, start, returning = true, from = start))
+                var cover = launchCover(effect, start, returning = false)
+                assertEquals(cover, launchCover(effect, start, returning = true, from = start), 0f)
+                for (i in 99 downTo 0) {
+                    val next = launchCover(effect, start * (i / 100f), returning = true, from = start)
+                    assertTrue(next in 0f..cover)
+                    cover = next
+                }
+                assertEquals(0f, cover, 0f)
+            }
+        }
+    }
+
     @Test fun correctSideOfTheHingeAtAnyDensity() {
         val window = Size(1600f, 1480f)
         for (swap in listOf(false, true)) {
