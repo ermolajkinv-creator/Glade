@@ -1,18 +1,31 @@
 # TerraCode
 
-[Скачать для Android · Download APK](https://github.com/ermolajkinv-creator/Glade/releases/tag/terracode-v1.1.0) · [English](#english) · [GPL-3.0-only](LICENSE)
+[Скачать для Android · Download APK](https://github.com/ermolajkinv-creator/Glade/releases/tag/terracode-v1.3.0) · [English](#english) · [GPL-3.0-only](LICENSE)
 
 Личный помощник для Android 8+. Устанавливается рядом с TerraK и TerraOne, открывается своей иконкой и оставляет рабочий стол без изменений. Приложение хранит переписки, настройки и модель в собственном каталоге. Данные из лаунчера автоматически не переносятся.
 
+## TerraCode 1.3.0
+
+<img src="docs/fold.png" width="600" alt="Новый чат TerraCode на развёрнутом Fold">
+
+На снимке показан пример с Qwen и тремя тестовыми диалогами. Модель скачивается отдельно.
+
+На экране шириной от 640 dp список чатов и инструменты остаются слева. В узком окне нажми **☰** или проведи пальцем от левого края. Нажми заголовок диалога, чтобы выбрать модель. Цветовая схема следует за светлой и тёмной темой Android. При обновлении с выпусков 1.0.0 и 1.1.0 оставь прежнее приложение установленным.
+
+- **Диалог**. Укажи тему, текст или ошибку в одном из четырёх пресетов. Кнопка **Вставить в чат** добавит задание к черновику для проверки перед отправкой. В разделе **Все пресеты** доступны 12 задач и свои стили. Набери `/` для подсказок.
+- **Правила чата**. Нажми значок карандаша под сообщением. Выбери готовую инструкцию или задай свою. Правило привязано к этому диалогу, его можно сменить в любое время. Настройки применяются и к ответам персонажа в плавающем окне.
+- **Поиск**. В режиме «Диалог» включи поиск на один запрос. После подтверждения и отправки вопрос длиной до 256 символов получат Википедия и Mwmbl. Они не получают историю, инструкции и данные персонажа. TerraCode передаёт найденные фрагменты локальной модели и показывает до трёх ссылок под ответом. Проверь вывод по ссылкам, особенно если источники расходятся. При ошибке черновик остаётся. Повторно включи поиск, чтобы повторить запрос к источникам.
+- **Каталог Gallery**. Здесь 12 вариантов. Среди них [Gemma 4 E4B IT](https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm) (3,49 ГБ) и [Gemma 4 E2B IT](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) (2,48 ГБ). Выбери текстовую модель и открой загрузку в браузере. Для некоторых моделей потребуется принять условия на Hugging Face. Затем вернись к импорту в TerraCode. Для изображений и звука в каталоге есть переход к отдельному приложению Google AI Edge Gallery.
+
 <p>
-<img src="docs/chat.png" width="30%" alt="Первый запуск чата">
-<img src="docs/code.png" width="31%" alt="Редактор с примером Kotlin">
-<img src="docs/littleterras.png" width="31%" alt="Выбор персонажа в тёмной теме">
+<img src="docs/chat.png" width="30%" alt="Экран телефона">
+<img src="docs/menu.png" width="30%" alt="Боковая панель">
+<img src="docs/models.png" width="30%" alt="Выбор модели">
 </p>
 
-## Новое в 1.1.0
+[Пример переписки](docs/conversation.png) · [Чат с персонажем](docs/littleterras.png)
 
-Обновление ставится поверх TerraCode 1.0.0. Переписки и установленную модель можно оставить на месте.
+## LittleTerras и редактор
 
 <p>
 <img src="docs/profile.png" width="31%" alt="Биография и характер Рокки">
@@ -41,23 +54,26 @@
 ## Первый запуск
 
 1. Установи APK и открой **TerraCode**. Регистрация и ключ API не нужны.
-2. Если Gemini Nano уже готов в Android AICore, можно сразу писать. Для проверки нажми на название приложения вверху. Доступность зависит от устройства и версии сервисов Google.
+2. Если Gemini Nano уже готов в Android AICore, можно сразу писать. Для проверки нажми на название модели под заголовком чата. Там также можно запросить канал Preview, доступность которого определяет AICore. Доступность зависит от устройства и версии сервисов Google.
 3. На устройствах ARM64 и x86_64 можно нажать **Скачать Qwen · 491 МБ**. Дождись завершения загрузки и проверки, затем нажми **К чату**. После установки Qwen отвечает без интернета. В меню моделей также можно импортировать один совместимый файл GGUF v2/v3 из доверенного источника.
-4. На ARM64 доступен режим «Пробовать GPU первым» с переходом на CPU при недоступности Vulkan. Скорость и возможность загрузки зависят от оперативной памяти и драйвера.
+4. Для GGUF на ARM64 доступен режим «Пробовать GPU первым» с переходом на CPU при недоступности Vulkan. Скорость и возможность загрузки зависят от оперативной памяти и драйвера.
 
-Для загрузки [Qwen2.5 0.5B Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) используется Hugging Face. Приложение сверяет размер и SHA-256. Установка новой модели заменяет прошлую копию в TerraCode. Маленькая модель может ошибаться в коде и путать факты о персонаже и собеседнике.
+5. Для LiteRT на ARM64 или x86_64 выбери **Импортировать .litertlm**, укажи совместимый файл текстовой модели, подтверди и нажми **Использовать LiteRT**. Подготовь место для локальной копии. Модель работает на CPU с бюджетом 4000 токенов. Возможность запуска зависит от формата, версии движка и доступной памяти. Крупные модели на некоторых телефонах могут не загрузиться.
+6. В разделе GGUF открой **Каталог Hugging Face**. Введи название публичной модели или ссылку на отдельный файл. Выбери вариант с подходящим размером и проверь замену. В сеть уходят поисковый запрос каталога и обращения за файлами. Диалоги остаются на устройстве.
+
+Для загрузки [Qwen2.5 0.5B Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) используется Hugging Face. Приложение сверяет размер и SHA-256. Хранятся отдельно одна модель GGUF и одна LiteRT. Замена действует только внутри выбранного формата. Маленькая модель может ошибаться в коде и путать факты о персонаже и собеседнике.
 
 ## Три режима
 
-- **Чат**. Спроси, как поставить мат одной ладьёй, или выбери стиль ответа. Команды отдельным сообщением `/study`, `/quiz` и `/plan` включают обучение, викторину и планирование. Для возврата к обычному диалогу отправь `/exit`.
-- **TerraCode**. Открой редактор, вставь фрагмент и выбери «Объяснить», «Найти ошибки», «Улучшить» или «Дописать». Если ответ содержит завершённый блок кода, нажми **Сравнить с кодом**. Проверь изменения перед заменой. Доступна отмена последней правки. Черновик ограничен 12 000 символами, один запрос вместе с кодом и инструкцией — 2 048. Редактор работает с одним фрагментом в каждом диалоге. Он не запускает код и не читает репозитории.
+- **Диалог**. Спроси, как поставить мат одной ладьёй, или выбери стиль ответа. Команды отдельным сообщением `/study`, `/quiz` и `/plan` включают обучение, викторину и планирование. Для возврата к обычному диалогу отправь `/exit`.
+- **Код**. Открой редактор, вставь фрагмент и выбери «Объяснить», «Найти ошибки», «Улучшить» или «Дописать». Если ответ содержит завершённый блок кода, нажми **Сравнить с кодом**. Проверь изменения перед заменой. Доступна отмена последней правки. Черновик ограничен 12 000 символами, один запрос вместе с кодом и инструкцией — 2 048. Редактор работает с одним фрагментом в каждом диалоге. Он не запускает код и не читает репозитории.
 - **LittleTerras**. Попробуй Лиру, Рокки или Сову, либо создай персонажа со своим именем, аватаром, характером, манерой речи и приветствием. Для смены, редактирования и копирования открой **Мои боты**. Переименование сохраняет чаты. Удаление персонажа после подтверждения удаляет и его переписку.
 
 История разделена по режимам и персонажам. Можно создать до 16 ботов, вести по 12 диалогов на режим или персонажа и хранить последние 12 пар сообщений каждого диалога. В запрос попадают до трёх последних пар в пределах доступного контекста. Удалить отдельный диалог можно из истории.
 
 ## Инструменты и данные
 
-Значок ключа открывает TerraCalculator, TerraNotes, команды телефона и привязки MacroDroid. Эти инструменты работают и без модели. Для макроса с идентификатором `night` в MacroDroid укажи триггер получения Intent с действием `dev.terra.code.MACRO.night`. Команды запускает пользователь через инструменты. Текст ответа сам действий не выполняет.
+Пункт **Инструменты** открывает TerraCalculator, TerraNotes, команды телефона и привязки MacroDroid. Эти инструменты работают и без модели. Для макроса с идентификатором `night` в MacroDroid укажи триггер получения Intent с действием `dev.terra.code.MACRO.night`. Команды запускает пользователь через инструменты. Текст ответа сам действий не выполняет.
 
 Генерация локальная. Приложение не передаёт переписки облачному чат-боту. Кнопка микрофона вызывает установленное в Android распознавание речи, которое может использовать сеть. Заметки, список приложений и макросы автоматически в запрос не попадают. Удаление приложения удаляет его локальные данные.
 
@@ -65,10 +81,16 @@
 
 TerraCode is a standalone Android 8+ app with its own icon and storage. It leaves the home screen unchanged. No launcher, account or API key is required. ChatGPT and Codex accounts are not connected.
 
-Tap the title to check Gemini Nano through AICore. On ARM64 or x86_64 you can also download the verified 491 MB Qwen model or import one compatible, trusted GGUF v2/v3 file. The APK does not contain model weights. Replies run locally. Device speech recognition may use the network.
+### Version 1.3.0
+
+The monochrome chat follows the Android theme. Windows at least 640 dp wide show persistent navigation and recent threads. On smaller screens use the menu button or swipe from the left. Choose a starter or browse all twelve prompt templates. Insert a task into the draft, use a slash command to switch modes or tap the pencil to set a rule for one thread.
+
+Web search is off by default. After you opt in for a single question, Wikipedia and Mwmbl receive the query only, up to 256 characters. The on-device model reads excerpts and you can open up to three sources. Verify important claims. Searching for models also uses the network. The Gallery catalog links to LiteRT downloads. Multimedia tasks require the separate Google AI Edge Gallery application.
+
+Tap the conversation header to check Gemini Nano through AICore or try its optional Preview channel. Import one compatible LiteRT-LM text model for CPU chat with a 4,000-token budget. This file is separate from the GGUF slot. Model compatibility and RAM requirements vary by device. The Hugging Face catalog accepts a search term or a direct link to a public GGUF. On ARM64 or x86_64 you can also download the verified 491 MB Qwen model or import one compatible, trusted GGUF v2/v3 file. The APK does not contain model weights. Replies run locally. Device speech recognition may use the network.
 
 - **Chat** includes multiple threads, custom instructions, editable questions and regeneration.
-- **TerraCode** stores a snippet per conversation. Ask for an explanation, fix, improvement or completion. Review a proposed fenced code block before applying it, or undo the last edit. The editor cannot execute code or access repositories. It stores 12,000 characters and accepts up to 2,048 characters per request including code.
+- **Code** stores a snippet per conversation. Ask for an explanation, fix, improvement or completion. Review a proposed fenced code block before applying it, or undo the last edit. The editor cannot execute code or access repositories. It stores 12,000 characters and accepts up to 2,048 characters per request including code.
 - **LittleTerras** lets you create, duplicate and edit up to 16 characters. Each keeps separate conversations across renames. Deleting a character also deletes its chats.
 - **Tools** includes a calculator, notes, phone actions and MacroDroid shortcuts. Model responses never trigger commands.
 
@@ -80,7 +102,7 @@ Each character has a bio and editable facts about you. Chats support full-text s
 
 ## Build and attribution
 
-Use JDK 17, Android SDK 35 and the supplied Gradle wrapper.
+Use JDK 17, Android SDK 35 and the supplied Gradle wrapper. LiteRT-LM comes from the official Google Maven repository. This app bundles no model weights.
 
 ```sh
 git clone --branch terracode --single-branch https://github.com/ermolajkinv-creator/Glade.git TerraCode

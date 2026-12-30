@@ -1,0 +1,19 @@
+<resources>
+    <string name="gal_chat">Для чата</string>
+    <string name="gal_media">Фото и звук</string>
+    <string name="gal_intro">Выбери текстовую модель и скачай файл с Hugging Face в браузере. Затем вернись сюда и импортируй его из «Загрузок» для чата в TerraCode.</string>
+    <string name="gal_import">К импорту .litertlm</string>
+    <string name="gal_public">Без входа в Hugging Face</string>
+    <string name="gal_sign_in">Gemma 3 · нужен вход</string>
+    <string name="gal_license">Войди в Hugging Face в браузере и прими условия Gemma на странице выбранной модели. Затем вернись к скачиванию.</string>
+    <string name="gal_access">Открыть условия Gemma</string>
+    <string name="gal_card">Страница модели</string>
+    <string name="gal_requirements">При импорте TerraCode создаёт копию файла. Проверь свободное место. Для запуска также нужна оперативная память, совместимость зависит от модели и телефона.</string>
+    <string name="gal_download">Скачать</string>
+    <string name="gal_external">Для Gallery нужен Android 12 или новее. Модели для этих задач загружаются в самом Gallery.</string>
+    <string name="gal_official">Открыть Gallery на GitHub</string>
+    <string name="gal_image">Выбери фото или сделай снимок, чтобы спросить, что на нём изображено.</string>
+    <string name="gal_audio">Преврати аудиозапись в текст и переведи её.</string>
+    <string name="gal_video">Опиши сцену и найди её на шкале времени видео.</string>
+    <string name="gal_browser_error">Не удалось открыть ссылку. Проверь, установлен ли браузер.</string>
+</resources>

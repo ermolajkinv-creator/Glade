@@ -32,10 +32,12 @@ internal fun Context.terraModelName(): String {
         prefs.getString("title", null) ?: "GGUF" else "GGUF"
 }
 
-internal data class ModelSource(val uri: Uri?, val title: String, val size: Long)
+internal data class ModelSource(
+    val uri: Uri?, val title: String, val size: Long, val remote: HubFile? = null
+)
 internal val qwenModel = ModelSource(null, "Qwen2.5 0.5B Instruct · Q4_K_M", 491400032L)
 
-internal fun Context.selectedGguf(uri: Uri): ModelSource {
+internal fun Context.selectedModelFile(uri: Uri, fallback: String): ModelSource {
     require(uri.scheme == "content")
     val keys = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
     contentResolver.query(uri, keys, null, null, null)?.use { cursor ->
@@ -45,12 +47,12 @@ internal fun Context.selectedGguf(uri: Uri): ModelSource {
             val title = if (name >= 0) cursor.getString(name) else null
             return ModelSource(
                 uri, title?.filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }
-                    ?.trim()?.take(100)?.takeIf(String::isNotEmpty) ?: "GGUF",
+                    ?.trim()?.take(100)?.takeIf(String::isNotEmpty) ?: fallback,
                 if (size >= 0 && !cursor.isNull(size)) cursor.getLong(size) else -1
             )
         }
     }
-    return ModelSource(uri, "GGUF", -1)
+    return ModelSource(uri, fallback, -1)
 }
 
 internal data class ModelStatus(
@@ -77,7 +79,8 @@ internal object ModelTransfer {
 
     fun start(context: Context, source: ModelSource?) {
         val old = state.value
-        if (old.busy) return
+        if (old.busy || LiteTransfer.state.value.busy || OverlayLink.generating)
+            return context.notifyUser(R.string.lt_wait)
         val app = context.applicationContext
         val target = app.terraModel()
         val tmp = File(target.parentFile, "active.gguf.part")
@@ -158,22 +161,22 @@ internal object ModelTransfer {
                 output.fd.sync()
             }
         }
-        if (source.uri == null) download(::copy)
+        if (source.uri == null) download(source, ::copy)
         else (app.contentResolver.openInputStream(source.uri) ?: throw IOException()).use(::copy)
         interruptRead = null
         worker.ensureActive()
         state.value = state.value.copy(bytes = copied, message = R.string.model_verifying)
         if (source.size > 0 && copied != source.size) throw ModelError(R.string.model_invalid)
-        if (digest != null && digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) } != SHA256)
+        if (digest != null && digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) } != (source.remote?.sha256 ?: SHA256))
             throw ModelError(R.string.model_invalid)
         checkTerraGguf(tmp) { worker.ensureActive() }
     }
 
-    private suspend fun download(copy: (InputStream) -> Unit) {
-        var url = URL(OFFICIAL)
+    private suspend fun download(source: ModelSource, copy: (InputStream) -> Unit) {
+        var url = URL(source.remote?.url ?: OFFICIAL)
         repeat(6) {
             currentCoroutineContext().ensureActive()
-            if (url.protocol != "https" || url.userInfo != null) throw IOException()
+            if (!hubDownloadAllowed(url)) throw IOException()
             val connection = url.openConnection() as HttpsURLConnection
             interruptRead = { connection.disconnect() }
             try {
@@ -186,7 +189,7 @@ internal object ModelTransfer {
                     301, 302, 303, 307, 308 ->
                         url = URL(url, connection.getHeaderField("Location") ?: throw IOException())
                     200 -> {
-                        if (connection.contentLengthLong >= 0 && connection.contentLengthLong != qwenModel.size)
+                        if (connection.contentLengthLong >= 0 && connection.contentLengthLong != source.size)
                             throw ModelError(R.string.model_invalid)
                         connection.inputStream.use(copy)
                         return

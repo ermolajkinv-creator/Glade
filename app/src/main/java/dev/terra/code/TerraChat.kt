@@ -46,7 +46,12 @@ internal fun TerraChat(modifier: Modifier) {
     val local = remember { supportsLocalGguf() }
     val transfer by ModelTransfer.state.collectAsStateWithLifecycle()
     val fileName = remember(transfer.revision) { if (local) context.terraModelName() else "" }
-    var preferFile by remember { mutableStateOf(prefs.getBoolean("local", fileName.isNotEmpty())) }
+    val liteState by LiteTransfer.state.collectAsStateWithLifecycle()
+    val liteName = remember(liteState.revision) { if (local) context.liteName() else "" }
+    var savedBackend by remember { mutableStateOf(prefs.getString("engine", null)) }
+    val chosen = backendChoice(savedBackend, prefs.getBoolean("local", true), fileName.isNotBlank(), liteName.isNotBlank())
+    var preview by remember { mutableStateOf(chosen == BackendChoice.PREVIEW) }
+    val transferring = transfer.busy || liteState.busy
     var gpu by remember { mutableStateOf(prefs.getBoolean("gpu", true)) }
     var nano by remember { mutableStateOf(NanoStatus.CHECKING) }
     var installingNano by remember { mutableStateOf(false) }
@@ -61,10 +66,12 @@ internal fun TerraChat(modifier: Modifier) {
     var proposal by rememberSaveable { mutableStateOf<String?>(null) }
     var presetDialog by rememberSaveable { mutableStateOf(false) }
     var chooseStyle by rememberSaveable { mutableStateOf(false) }
+    var gallery by rememberSaveable { mutableStateOf(false) }
+    var ruleDialog by rememberSaveable { mutableStateOf(false) }
+    var quick by rememberSaveable { mutableStateOf(false) }
+    var template by rememberSaveable { mutableStateOf<String?>(null) }
     val rules = remember { ChatRules.templates(context) }
     val presets = remember(rules.saved) { chatModes(rules.saved) }
-    var id by rememberSaveable { mutableStateOf(prefs.getString("mode", null)) }
-    val mode = presets.firstOrNull { it.id == id }
     val ru = LocalConfiguration.current.locales[0].language == "ru"
     var bots by remember { mutableStateOf(readBots(prefs.getString("bots", null))) }
     var selected by remember { mutableStateOf(prefs.getString("bot", null)) }
@@ -85,28 +92,59 @@ internal fun TerraChat(modifier: Modifier) {
     val draftKey = "$owner/${chat.id}"
     var text by drafts.getOrPut(draftKey) { mutableStateOf("") }
 
+    // A selected style belongs to one conversation. Only the existing chat
+    // receives the legacy global selection on the first upgrade.
+    if (space == Space.CHAT) LaunchedEffect(draftKey) {
+        if (prefs.contains("mode")) {
+            prefs.edit().putString("mode/$draftKey", prefs.getString("mode", null)).remove("mode").apply()
+        }
+    }
+    var id by remember(draftKey) {
+        mutableStateOf(if (space == Space.CHAT) prefs.getString("mode/$draftKey", prefs.getString("mode", null)) else null)
+    }
+    val mode = presets.firstOrNull { it.id == id }
+    val threadRule = currentRule(draftKey)
+    var search by remember(draftKey) { mutableStateOf(false) }
+    var consent by remember(draftKey) { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
+    var webError by remember(draftKey) { mutableIntStateOf(0) }
     var pending by remember { mutableStateOf("") }
     var partial by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
     var worker by remember { mutableStateOf<Job?>(null) }
     val busy = worker != null
     val hasFile = fileName.isNotBlank()
-    val useFile = hasFile && (preferFile || nano == NanoStatus.MISSING || nano == NanoStatus.DOWNLOADABLE)
-    val ready = useFile || nano == NanoStatus.READY
-    val modelTitle = if (useFile) fileName else if (ready) "AICore" else stringResource(R.string.chat_model)
-
+    val using = when {
+        chosen == BackendChoice.GGUF || chosen == BackendChoice.LITE -> chosen
+        nano == NanoStatus.READY -> if (preview) BackendChoice.PREVIEW else BackendChoice.NANO
+        hasFile -> BackendChoice.GGUF
+        liteName.isNotBlank() -> BackendChoice.LITE
+        else -> chosen
+    }
+    val ready = using == BackendChoice.GGUF || using == BackendChoice.LITE || nano == NanoStatus.READY
+    val modelTitle = when {
+        transferring -> stringResource(R.string.model_copying)
+        !ready -> stringResource(R.string.lm_pick)
+        using == BackendChoice.LITE -> liteName
+        using == BackendChoice.GGUF -> fileName
+        preview -> "Gemini Nano · Preview"
+        else -> "Gemini Nano · AICore"
+    }
     fun selectMode(selected: String?) {
         id = selected
-        prefs.edit().putString("mode", selected).apply()
+        prefs.edit().putString("mode/$draftKey", selected).apply()
     }
-    fun selectFile(value: Boolean) {
-        preferFile = value
-        prefs.edit().putBoolean("local", value).apply()
+    fun selectBackend(value: BackendChoice) {
+        savedBackend = value.name
+        prefs.edit().putString("engine", value.name).putBoolean("local", value == BackendChoice.GGUF).apply()
         settings = false
         failed = false
     }
+    fun selectFile(file: Boolean) = selectBackend(if (file) BackendChoice.GGUF
+        else if (preview) BackendChoice.PREVIEW else BackendChoice.NANO)
     fun switch(next: Space) {
         focus.clearFocus()
+        search = false
         failed = false
         if (next == Space.BOTS && bots.isEmpty()) {
             manager = true
@@ -131,7 +169,11 @@ internal fun TerraChat(modifier: Modifier) {
             context.notifyUser(R.string.ai_full)
             history = true
         } else {
-            if (chat.title.isEmpty() && chat.messages.isEmpty()) drafts.remove(draftKey)
+            if (chat.title.isEmpty() && chat.messages.isEmpty()) {
+                context.clearChatRule(draftKey)
+                prefs.edit().remove("mode/$draftKey").apply()
+                drafts.remove(draftKey)
+            }
             chat = storage.open(null)
             failed = false
             history = false
@@ -155,27 +197,50 @@ internal fun TerraChat(modifier: Modifier) {
         }
         focus.clearFocus()
         if (!replace) text = input
-        if (!ready || transfer.busy) {
+        if (search && !replace && question.length > WEB_QUERY_LIMIT) {
+            webError = R.string.lm_web_limit
+            return
+        }
+        if (!ready || transferring) {
             settings = true
             return
         }
         if (OverlayLink.generating) return context.notifyUser(R.string.lt_wait)
         val snapshot = if (space == Space.BOTS) storage.peek(chat.id) ?: chat else chat
-        val instruction = instructions(space, bot, mode?.instruction, ru)
-        val previous = (if (replace) snapshot.messages.dropLast(1) else snapshot.messages).contextWindow(question)
-        val gguf = useFile
+        val instruction = instructions(space, bot, mode?.instruction, ru, threadRule?.prompt)
+        val online = search && !replace && space == Space.CHAT
+        if (online) search = false
+        webError = 0
+        val engine = using
+        val customSize = threadRule?.prompt?.length ?: 0
         pending = question
         partial = ""
         failed = false
         OverlayLink.generating = true
         worker = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                val answer = if (gguf) {
-                    generateGguf(context, context.terraModel(), gpu, instruction, previous, question) { partial = it }
-                } else askNano(instruction, previous, question)
+                val hits = if (online) {
+                    searching = true
+                    val results = try { webLookup(question, ru) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { webError = R.string.lm_network; return@launch }
+                    finally { searching = false }
+                    if (results.isEmpty()) { webError = R.string.lm_nohits; return@launch }
+                    results
+                } else emptyList()
+                val query = if (hits.isEmpty()) question else sourceQuestion(
+                    question, hits, context.getString(R.string.lm_web_final))
+                val previous = (if (replace) snapshot.messages.dropLast(1) else snapshot.messages)
+                    .contextWindow(query, customSize)
+                val answer = when (engine) {
+                    BackendChoice.LITE, BackendChoice.GGUF -> generateGguf(context,
+                        if (engine == BackendChoice.LITE) context.liteModel() else context.terraModel(),
+                        gpu, instruction, previous, query) { partial = it }
+                    else -> askNano(instruction, previous, query, engine == BackendChoice.PREVIEW)
+                }
                 ensureActive()
                 check(answer.isNotBlank())
-                persist(snapshot.answered(question, answer, replace))
+                persist(snapshot.answered(question, answer, replace, hits))
                 if (space == Space.BOTS && bot != null) OverlayLink.service.get()?.receive(bot.id, answer)
                 if (!replace) text = ""
             } catch (e: CancellationException) { throw e }
@@ -191,13 +256,16 @@ internal fun TerraChat(modifier: Modifier) {
         worker?.start()
     }
 
-    LaunchedEffect(Unit) { nano = withTimeoutOrNull(6000L) { checkNano() } ?: NanoStatus.MISSING }
+    LaunchedEffect(preview) {
+        nano = NanoStatus.CHECKING
+        nano = withTimeoutOrNull(6000L) { checkNano(preview = preview) } ?: NanoStatus.MISSING
+    }
     // AICore can already be downloading on behalf of another app. Recheck
     // while the picker is open, including after a process restart.
     LaunchedEffect(settings, nano, installingNano) {
         while (settings && nano == NanoStatus.DOWNLOADING && !installingNano) {
             delay(4000)
-            nano = withTimeoutOrNull(6000L) { checkNano() } ?: NanoStatus.MISSING
+            nano = withTimeoutOrNull(6000L) { checkNano(preview = preview) } ?: NanoStatus.MISSING
         }
     }
     if (studio && bot != null && space == Space.BOTS) CharacterScreen(bot) { studio = false }
@@ -232,6 +300,7 @@ internal fun TerraChat(modifier: Modifier) {
         drafts.remove("$owner/$key")
         if (key == chat.id) text = ""
         storage.remove(key)
+        prefs.edit().remove("mode/$owner/$key").apply()
         if (chat.id == key) {
             chat = storage.open(storage.index().firstOrNull()?.first)
             failed = false
@@ -274,14 +343,63 @@ internal fun TerraChat(modifier: Modifier) {
             }) { Text(stringResource(R.string.chat_save)) } },
             dismissButton = { TextButton(onClick = { presetDialog = false }) { Text(stringResource(R.string.chat_cancel)) } })
     }
+    if (ruleDialog) RulesDialog(draftKey) { ruleDialog = false }
+    if (consent) AlertDialog(onDismissRequest = { consent = false },
+        title = { Text(stringResource(R.string.lm_web_consent)) }, text = { Text(stringResource(R.string.lm_web_notice)) },
+        confirmButton = { TextButton({ consent = false; search = true }) { Text(stringResource(R.string.lm_web_enable)) } },
+        dismissButton = { TextButton({ consent = false }) { Text(stringResource(R.string.chat_cancel)) } })
+    template?.let { current ->
+        PromptPicker(ru, current, { template = null }, if (space == Space.CHAT) {
+            { template = null; chooseStyle = true }
+        } else null, { selectMode(it); template = null }) { value ->
+            val inserted = draftWithPreset(text, value)
+            if (inserted.length > 2048) context.notifyUser(R.string.lm_too_long)
+            else { text = inserted; template = null }
+        }
+    }
+    if (quick) AlertDialog(onDismissRequest = { quick = false }, title = { Text(stringResource(R.string.lm_quick)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                PanelAction(Glyph.Gallery, stringResource(R.string.lm_presets), true, { quick = false; template = "" })
+                if (space == Space.CHAT) PanelAction(Glyph.Note, stringResource(R.string.ai_presets), true,
+                    { quick = false; chooseStyle = true })
+                PanelAction(Glyph.Code, stringResource(R.string.ai_pad), true, {
+                    quick = false; switch(Space.CODE); editCode = true
+                })
+                PanelAction(Glyph.Bot, "LittleTerras", true, { quick = false; manager = true })
+                PanelAction(Glyph.Tools, stringResource(R.string.ai_tools), true, { quick = false; tools = true })
+            }
+        }, confirmButton = { TextButton({ quick = false }) { Text(stringResource(R.string.close)) } })
     BackHandler(enabled = settings) { settings = false }
+    val page = Modifier.widthIn(max = 744.dp).fillMaxSize()
+    if (gallery) {
+        Gallery(page, { gallery = false }, { gallery = false; settings = true },
+            { gallery = false; template = "" })
+        return
+    }
     if (tools) {
-        Box(modifier) { TerraTools { tools = false } }
+        Box(page) { TerraTools { tools = false } }
         return
     }
     if (settings) {
-        Column(modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { settings = false }) { Text(stringResource(R.string.chat_ready)) }
+        Column(page.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.lm_models), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = { settings = false }) { Text(stringResource(R.string.chat_ready)) }
+            }
+            Text(modelTitle, style = MaterialTheme.typography.titleSmall, color = palette.onSurfaceVariant)
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.lm_preview), Modifier.weight(1f))
+                Switch(preview, onCheckedChange = {
+                    preview = it
+                    nano = NanoStatus.CHECKING
+                    if (chosen == BackendChoice.PREVIEW || chosen == BackendChoice.NANO) {
+                        savedBackend = if (it) BackendChoice.PREVIEW.name else BackendChoice.NANO.name
+                        prefs.edit().putString("engine", savedBackend).apply()
+                    }
+                }, enabled = !installingNano && nano != NanoStatus.CHECKING)
+            }
             Text("Gemini Nano · AICore", style = MaterialTheme.typography.titleMedium)
             if (nano == NanoStatus.MISSING) Text(stringResource(R.string.chat_unavailable), style = MaterialTheme.typography.bodyMedium)
             FilledTonalButton(onClick = {
@@ -293,7 +411,7 @@ internal fun TerraChat(modifier: Modifier) {
                     scope.launch {
                         try {
                             nano = withTimeoutOrNull(if (download) 1_800_000L else 10_000L) {
-                                checkNano(download)
+                                checkNano(download, preview)
                             } ?: NanoStatus.MISSING
                             if (nano == NanoStatus.READY && settings && !busy) selectFile(false)
                         } finally {
@@ -312,7 +430,9 @@ internal fun TerraChat(modifier: Modifier) {
             }
             HorizontalDivider()
             if (local) {
-                if (hasFile && !useFile) FilledTonalButton(onClick = { selectFile(true) }) {
+                LiteManager { selectBackend(BackendChoice.LITE) }
+                HorizontalDivider()
+                if (hasFile && using != BackendChoice.GGUF) FilledTonalButton(onClick = { selectFile(true) }) {
                     Text(stringResource(R.string.chat_gguf))
                 }
                 if (Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a") {
@@ -346,110 +466,148 @@ internal fun TerraChat(modifier: Modifier) {
         proposal = value
         editCode = true
     }
-    // Recreate the subcomposition on identity changes. Callbacks and IME
-    // state must always belong to the same conversation as the visible tab.
-    key(owner, chat.id, persona) {
-        BoxWithConstraints(modifier.padding(horizontal = 14.dp)) {
-            val shortPane = maxHeight < 460.dp
-            val tabSize = if (maxWidth < 326.dp) 12.sp else 14.sp
-            val compact = maxHeight < 355.dp && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
-            Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(enabled = !busy, onClick = { focus.clearFocus(); history = true }) {
-                        Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.ai_history))
-                    }
-                    Surface(onClick = ::models, enabled = !busy, shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f), color = palette.surface) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
-                            Column(Modifier.weight(1f, fill = false)) {
-                                Text("TerraCode", style = MaterialTheme.typography.titleLarge, maxLines = 1,
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                Text(if (transfer.busy) stringResource(R.string.chat_loading) else modelTitle,
-                                    style = MaterialTheme.typography.labelMedium, color = palette.primary,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.chat_model), Modifier.size(19.dp))
-                        }
-                    }
-                    IconButton(enabled = !busy, onClick = { focus.clearFocus(); tools = true }) {
-                        Icon(Icons.Default.Build, stringResource(R.string.ai_tools))
-                    }
-                    FilledTonalIconButton(enabled = !busy, onClick = ::startNew) {
-                        Icon(Icons.Default.Add, stringResource(R.string.ai_new))
-                    }
-                }
 
-                if (!compact) {
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth().clip(CircleShape).background(palette.surfaceContainer).padding(4.dp)) {
-                        Space.entries.forEach { tab ->
-                            val active = tab == space
-                            val label = when (tab) {
-                                Space.CHAT -> stringResource(R.string.tc_chat)
-                                Space.CODE -> "TerraCode"
-                                Space.BOTS -> "LittleTerras"
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val recent = remember(owner, chat, revision, history) {
+        storage.index().sortedByDescending { storage.pinned(it.first) }
+    }
+    val screenTitle = chat.title.ifBlank {
+        when (space) {
+            Space.CHAT -> stringResource(R.string.lm_new)
+            Space.CODE -> "TerraCode"
+            Space.BOTS -> persona?.name ?: "LittleTerras"
+        }
+    }
+    val contextHint = when {
+        !ready -> R.string.lm_offline
+        using == BackendChoice.LITE -> R.string.lm_context_lite
+        using == BackendChoice.GGUF -> R.string.lm_context_gguf
+        else -> R.string.lm_context_nano
+    }
+    BoxWithConstraints(modifier) {
+        val wide = maxWidth >= 640.dp
+        val compact = maxHeight < 360.dp
+        val panelWidth = if (!wide) minOf(295.dp, maxWidth * .87f)
+            else (maxWidth * .23f).coerceIn(184.dp, 247.dp)
+        LaunchedEffect(wide) { if (wide) drawer.snapTo(DrawerValue.Closed) }
+        BackHandler(enabled = !wide && drawer.isOpen) { scope.launch { drawer.close() } }
+        fun navigate(action: () -> Unit) {
+            focus.clearFocus()
+            if (!wide) scope.launch { drawer.snapTo(DrawerValue.Closed) }
+            action()
+        }
+        val panel = @Composable {
+            MindPanel(Modifier.width(panelWidth), space, !busy, recent, chat.id,
+                onNew = { navigate { startNew() } },
+                switch = { tab -> navigate { if (tab == Space.BOTS && space == tab) manager = true else switch(tab) } },
+                history = { navigate { history = true } }, tools = { navigate { tools = true } },
+                gallery = { navigate { gallery = true } },
+                open = { key -> navigate { chat = storage.open(key); failed = false; search = false } })
+        }
+        val content = @Composable {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                MindHeader(wide, screenTitle, modelTitle, !busy,
+                    { focus.clearFocus(); scope.launch { drawer.open() } }, ::models, ::startNew)
+                // Switching tabs and threads must never commit a field to a different draft.
+                key(owner, chat.id, persona) {
+                    Column(Modifier.widthIn(max = 830.dp).fillMaxHeight().fillMaxWidth()
+                        .padding(horizontal = if (wide) 12.dp else 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (space != Space.CHAT && (!compact || WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)) {
+                            ChatControls(space, persona, null, chat, !busy, onScreen != null && persona?.id == onScreen,
+                                { focus.clearFocus(); studio = true }, { OverlayLink.stop(context) }) {
+                                focus.clearFocus()
+                                if (space == Space.CODE) editor() else manager = true
                             }
-                            Surface(onClick = {
-                                if (tab == Space.BOTS && active) manager = true else switch(tab)
-                            }, enabled = !busy, shape = CircleShape,
-                                color = if (active) palette.primary else androidx.compose.ui.graphics.Color.Transparent,
-                                contentColor = if (active) palette.onPrimary else palette.onSurfaceVariant,
-                                modifier = Modifier.weight(if (tab == Space.CHAT) .78f else 1.11f).semantics { this.selected = active }) {
-                                Box(Modifier.height(42.dp), contentAlignment = Alignment.Center) {
-                                    Text(label, fontSize = tabSize,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                        }
+                        if (failed || webError != 0) Text(
+                            stringResource(if (webError != 0) webError else R.string.chat_failed),
+                            modifier = Modifier.fillMaxWidth().padding(6.dp), color = palette.error,
+                            style = MaterialTheme.typography.bodyMedium)
+                        if (chat.messages.isEmpty() && !busy) {
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Welcome(space, persona, ru, { template = it }, { template = "" }, { editor() })
+                            }
+                        } else {
+                            LazyColumn(Modifier.weight(1f).widthIn(max = 700.dp).fillMaxWidth(), state = list,
+                                reverseLayout = true, contentPadding = PaddingValues(vertical = 10.dp, horizontal = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                if (busy) item {
+                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Message(pending, mine = true)
+                                        Message(partial.ifBlank { stringResource(if (searching) R.string.lm_searching
+                                            else R.string.chat_generating) }, mine = false, persona = persona)
+                                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                                    }
+                                }
+                                chat.messages.asReversed().forEachIndexed { index, turn ->
+                                    item {
+                                        Column {
+                                            Message(turn.answer, mine = false, persona = persona,
+                                                review = if (space == Space.CODE && !busy) { code -> editor(code) } else null,
+                                                again = if (!busy && index == 0 && turn.sources.isEmpty()) {
+                                                    { send(turn.question, replace = true) }
+                                                } else null,
+                                                edit = if (!busy) { { text = turn.question } } else null)
+                                            if (turn.sources.isNotEmpty()) SourceLinks(turn.sources)
+                                        }
+                                    }
+                                    item { Message(turn.question, mine = true) }
+                                }
+                                if (persona != null && persona.greeting.isNotBlank()) item {
+                                    Message(persona.greeting, mine = false, persona = persona)
                                 }
                             }
                         }
-                    }
-                    ChatControls(space, persona, mode?.let {
-                        if (ru || rules.saved.any { custom -> custom.id == it.id }) it.title else it.command
-                    }, chat, !busy, onScreen != null && persona?.id == onScreen,
-                        { focus.clearFocus(); studio = true }, { OverlayLink.stop(context) }) {
-                        focus.clearFocus()
-                        when (space) {
-                            Space.CHAT -> chooseStyle = true
-                            Space.CODE -> editor()
-                            Space.BOTS -> manager = true
-                        }
+                        if (transferring) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        InputLine(text, { text = it; failed = false; webError = 0 }, busy, compact, space, persona,
+                            submit = { send() }, stop = { worker?.cancel() }, hint = stringResource(contextHint),
+                            isSearch = search, search = { if (search) search = false else consent = true },
+                            shortcuts = { focus.clearFocus(); quick = true },
+                            rules = { focus.clearFocus(); ruleDialog = true },
+                            ruleTitle = threadRule?.title, mode = mode, suggestions = presets,
+                            exitMode = { selectMode(null) })
                     }
                 }
-                if (failed) {
-                    Text(stringResource(R.string.chat_failed), color = palette.error, style = MaterialTheme.typography.bodyMedium)
-                }
-                if (chat.messages.isEmpty() && !busy) {
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Welcome(space, persona, ready, shortPane, local && !hasFile && !transfer.busy, ::models,
-                            { ModelTransfer.start(context, qwenModel); models() }, { text = it }, { editor() })
-                    }
-                } else {
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true,
-                        contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        if (busy) item {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Message(pending, mine = true)
-                                Message(partial.ifBlank { stringResource(R.string.chat_generating) }, mine = false, persona = persona)
-                                LinearProgressIndicator(Modifier.fillMaxWidth())
-                            }
-                        }
-                        chat.messages.asReversed().forEachIndexed { index, turn ->
-                            item {
-                                Message(turn.answer, mine = false, persona = persona,
-                                    review = if (space == Space.CODE && !busy) { code -> editor(code) } else null,
-                                    again = if (!busy && index == 0) { { send(turn.question, replace = true) } } else null,
-                                    edit = if (!busy) { { text = turn.question } } else null)
-                            }
-                            item { Message(turn.question, mine = true) }
-                        }
-                        if (persona != null && persona.greeting.isNotBlank()) item {
-                            Message(persona.greeting, mine = false, persona = persona)
-                        }
-                    }
-                }
-                if (transfer.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                InputLine(text, { text = it; failed = false }, busy, compact, space, persona,
-                    submit = { send() }, stop = { worker?.cancel() })
             }
+        }
+        if (wide) {
+            Row(Modifier.fillMaxSize()) {
+                panel()
+                VerticalDivider()
+                Box(Modifier.weight(1f)) { content() }
+            }
+        } else {
+            ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = !busy, drawerContent = {
+                ModalDrawerSheet(Modifier.width(panelWidth), drawerContainerColor = palette.surfaceContainerLowest,
+                    windowInsets = WindowInsets(0,0,0,0)) { panel() }
+            }) { content() }
+        }
+    }
+}
+
+internal fun sourceQuestion(question: String, hits: List<WebHit>, instruction: String): String = buildString {
+    appendLine(instruction.take(190))
+    hits.take(3).forEachIndexed { i, h ->
+        appendLine("[${i + 1}] ${h.title.take(100)} — ${h.snippet.take(300)}")
+    }
+    appendLine("-----")
+    append(question.take(WEB_QUERY_LIMIT))
+}
+
+@Composable
+private fun SourceLinks(hits: List<WebHit>) {
+    val context = LocalContext.current
+    Text(stringResource(R.string.lm_web_sources), style = MaterialTheme.typography.labelLarge)
+    hits.forEachIndexed { index, hit ->
+        val uri = android.net.Uri.parse(hit.url)
+        TextButton(onClick = {
+            if (safeResultUrl(hit.url) != null) {
+                try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
+                catch (_: Exception) { context.notifyUser(R.string.lm_web_error) }
+            }
+        }) {
+            Text("[${index + 1}] ${uri.host} · ${hit.title}", maxLines = 2,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
         }
     }
 }

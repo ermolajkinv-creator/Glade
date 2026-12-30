@@ -405,7 +405,7 @@ class OverlayService : Service() {
         val bot = profile ?: return
         val question = input?.text?.toString()?.trim().orEmpty()
         if (question.isEmpty() || reply != null) return
-        if (OverlayLink.generating || ModelTransfer.state.value.busy) return showInfo(R.string.lt_wait)
+        if (OverlayLink.generating || ModelTransfer.state.value.busy || LiteTransfer.state.value.busy) return showInfo(R.string.lt_wait)
         val store = Dialogs(this, Space.BOTS.owner(bot))
         val current = store.open()
         if (store.peek(current.id) == null && store.index().size >= Dialogs.MAX) return showInfo(R.string.ai_full)
@@ -418,12 +418,18 @@ class OverlayService : Service() {
         reply = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val hasFile = supportsLocalGguf() && terraModelName().isNotBlank()
-                val preferFile = hasFile && prefs.getBoolean("local", true)
-                val nano = !preferFile && withTimeoutOrNull(6000L) { checkNano() } == NanoStatus.READY
-                val rule = instructions(Space.BOTS, bot, null, resources.configuration.locales[0].language == "ru")
-                val previous = current.messages.contextWindow(question)
+                val lite = supportsLocalGguf() && liteName().isNotBlank()
+                val choice = backendChoice(prefs.getString("engine", null), prefs.getBoolean("local", true), hasFile, lite)
+                val preview = choice == BackendChoice.PREVIEW
+                val nano = choice in setOf(BackendChoice.NANO, BackendChoice.PREVIEW) &&
+                    withTimeoutOrNull(6000L) { checkNano(preview = preview) } == NanoStatus.READY
+                val custom = chatRule("${Space.BOTS.owner(bot)}/${current.id}")?.prompt
+                val rule = instructions(Space.BOTS, bot, null, resources.configuration.locales[0].language == "ru", custom)
+                val previous = current.messages.contextWindow(question, custom?.length ?: 0)
                 val text = when {
-                    nano -> askNano(rule, previous, question)
+                    nano -> askNano(rule, previous, question, preview)
+                    choice == BackendChoice.LITE || (!hasFile && lite) -> generateGguf(applicationContext,
+                        liteModel(), false, rule, previous, question) { answer?.text = it }
                     hasFile -> generateGguf(applicationContext, terraModel(), prefs.getBoolean("gpu", true),
                         rule, previous, question) { answer?.text = it }
                     else -> return@launch showInfo(R.string.lt_model_first)

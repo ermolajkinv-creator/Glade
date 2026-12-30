@@ -1,0 +1,17 @@
+<resources>
+    <string name="hub_qwen">Скачать Qwen 2.5 · %1$s</string>
+    <string name="hub_open">Каталог Hugging Face</string>
+    <string name="hub_back">К результатам</string>
+    <string name="hub_close">Закрыть каталог</string>
+    <string name="hub_query">Модель или ссылка на GGUF</string>
+    <string name="hub_search">Искать модели</string>
+    <string name="hub_popular">Популярные</string>
+    <string name="hub_intro">Введи название модели или вставь ссылку на файл с huggingface.co. Для телефона попробуй модели 0.5B или 1B с пометкой Instruct.\n\nHugging Face получит твой поисковый запрос. Переписка останется на устройстве.</string>
+    <string name="hub_bad_link">Введи название до 96 символов или ссылку https://huggingface.co на страницу модели или отдельный файл GGUF без токенов.</string>
+    <string name="hub_empty">Ничего не найдено. Попробуй другое название.</string>
+    <string name="hub_no_files">Нет подходящих файлов. Нужен открытый GGUF до 64 ГиБ с SHA-256 в одном файле.</string>
+    <string name="hub_error">Не удалось открыть каталог. Проверь интернет, доступность модели и повтори поиск.</string>
+    <string name="hub_files">Выбери один файл GGUF. Для начала подойдёт Q4_K_M. Учитывай объём оперативной памяти телефона.</string>
+    <string name="hub_downloads">Загрузок за месяц — %1$s</string>
+    <string name="hub_check">TerraCode сверит файл с SHA-256 на Hugging Face. Выбирай авторов, которым доверяешь. Совместимость с телефоном зависит от модели.</string>
+</resources>

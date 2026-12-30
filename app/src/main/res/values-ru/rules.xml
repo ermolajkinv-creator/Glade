@@ -1,0 +1,30 @@
+<resources>
+    <string name="rule_library">Правила чата</string>
+    <string name="rule_none">Без правила</string>
+    <string name="rule_explanation">Выбери одно правило для этого диалога. Оно дополнит твои инструкции со следующего сообщения.</string>
+    <string name="rule_new">Создать правило</string>
+    <string name="rule_mine">Мои правила</string>
+    <string name="rule_starter">Готовые правила</string>
+    <string name="rule_edit">Изменить правило</string>
+    <string name="rule_edit_named">Изменить «%1$s»</string>
+    <string name="rule_edit_note">Правки действуют во всех чатах, где выбрано это правило.</string>
+    <string name="rule_delete">Удалить правило</string>
+    <string name="rule_delete_confirm">Удалить «%1$s»?</string>
+    <string name="rule_delete_note">Правило исчезнет из библиотеки и отключится во всех чатах. Переписки сохранятся.</string>
+    <string name="rule_name">Название</string>
+    <string name="rule_name_example">Например, «Мой проект»</string>
+    <string name="rule_instruction">Инструкция для ИИ</string>
+    <string name="rule_example">Приводи примеры на Kotlin, учитывай Android 8.</string>
+    <string name="rule_save_apply">Сохранить и применить</string>
+    <string name="rule_title_used">Выбери другое название</string>
+    <string name="rule_invalid">Проверь длину и символы</string>
+    <string name="rule_limit">Сохранено %1$d правил. Удали одно, чтобы создать новое.</string>
+    <string name="rule_short">Коротко</string>
+    <string name="rule_short_text">Начинай с ответа. Уложись в три предложения, если я не попрошу подробностей.</string>
+    <string name="rule_step">По одному шагу</string>
+    <string name="rule_step_text">Дай один шаг и дождись моего ответа. Если я застряну, подскажи, как продолжить.</string>
+    <string name="rule_spoilers">Без спойлеров</string>
+    <string name="rule_spoilers_text">Уточни, до какого момента я дошёл. Не раскрывай события, которые произойдут позже.</string>
+    <string name="rule_terms">С переводом терминов</string>
+    <string name="rule_terms_text">При первом упоминании английского термина добавляй в скобках перевод на русский.</string>
+</resources>

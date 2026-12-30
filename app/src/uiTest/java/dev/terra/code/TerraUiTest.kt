@@ -51,6 +51,11 @@ class TerraUiTest {
             .performTextReplacement(value)
         settle()
     }
+    private fun navigate(value: String) {
+        if (ui.onAllNodesWithContentDescription(title(R.string.lm_menu)).fetchSemanticsNodes().isNotEmpty())
+            tap(R.string.lm_menu)
+        tap(value)
+    }
     private fun write(value: String) {
         ui.onNode(hasSetTextAction()).performTextReplacement(value)
         settle()
@@ -62,14 +67,67 @@ class TerraUiTest {
         settle()
     }
 
+    @Test fun quickPresetAppendsToExistingDraftWithoutSending() {
+        write("Раньше у меня было 100 Эло")
+        tap("Объяснить тему")
+        ui.onNode(hasText("Тема") and hasSetTextAction()).performTextReplacement("Вилка")
+        settle()
+        tap(R.string.lm_insert)
+        ui.onNode(hasSetTextAction()).assertTextContains("Вилка", substring = true)
+            .assertTextContains("100 Эло", substring = true)
+        assertTrue(Dialogs(context, "talk").index().isEmpty())
+    }
+
+    @Test fun searchOnlyArmsForTheCurrentConversation() {
+        tap(R.string.lm_search)
+        tap(R.string.lm_web_enable)
+        button(R.string.lm_search).assertIsSelected()
+        tap(ui.onNodeWithContentDescription(title(R.string.ai_new)))
+        button(R.string.lm_search).assertIsNotSelected()
+        tap(R.string.lm_search)
+        tap(R.string.chat_cancel)
+        button(R.string.lm_search).assertIsNotSelected()
+    }
+
+    @Test fun slashAndRuleStayOnOneThread() {
+        write("/study")
+        tap(R.string.chat_send)
+        present("/study")
+        tap(R.string.rule_library)
+        tap(R.string.rule_short)
+        present(title(R.string.rule_short))
+        restart()
+        present("/study")
+        present(title(R.string.rule_short))
+        tap(ui.onNodeWithContentDescription(title(R.string.ai_new)))
+        absent("/study")
+        absent(title(R.string.rule_short))
+    }
+
+    @Test @Config(qualifiers = "ru-rRU-w768dp-h854dp-night-hdpi")
+    fun foldShowsRecentChatsAndSidebarTogether() {
+        val store = Dialogs(context, "talk")
+        val chat = store.open().answered("Где король?", "На e1", false)
+        store.save(chat)
+        restart()
+        ui.onNodeWithText("На e1").assertIsDisplayed()
+        tap(R.string.ai_new)
+        present(title(R.string.lm_start))
+        ui.onNodeWithText("Где король?").assertIsDisplayed().performClick()
+        settle()
+        present("На e1")
+        navigate(title(R.string.lm_gallery))
+        present(title(R.string.lm_gallery))
+    }
+
     @Test fun draftsAreSeparateEvenBeforeFirstMessage() {
         write("Куда поставить ладью?")
-        tap("TerraCode")
+        navigate(title(R.string.lm_code))
         absent("Куда поставить ладью?")
         write("Напиши цикл")
-        tap(R.string.tc_chat)
+        navigate(title(R.string.lm_dialog))
         present("Куда поставить ладью?")
-        tap("TerraCode")
+        navigate(title(R.string.lm_code))
         present("Напиши цикл")
         tap(R.string.chat_model)
         tap(R.string.chat_ready)
@@ -81,21 +139,21 @@ class TerraUiTest {
         store.save(store.open().answered("Объясни вилку", "Одна фигура атакует сразу две.", false))
         restart()
         present("Одна фигура атакует сразу две.")
-        tap("TerraCode")
+        navigate(title(R.string.lm_code))
         absent("Одна фигура атакует сразу две.")
-        tap(R.string.tc_chat)
+        navigate(title(R.string.lm_dialog))
         present("Одна фигура атакует сразу две.")
     }
 
     @Test @Config(qualifiers = "ru-rRU-w844dp-h320dp-land-notnight-xhdpi")
     fun codeEditorIsReachableOnShortScreens() {
-        tap("TerraCode")
+        navigate(title(R.string.lm_code))
         tap(R.string.ai_pad)
         type(R.string.pad_file, "Board.kt")
         type(R.string.pad_code, "val squares = 64")
         tap(R.string.pad_save)
         restart()
-        tap("TerraCode")
+        navigate(title(R.string.lm_code))
         tap(R.string.ai_pad)
         present("Board.kt")
         present("val squares = 64")
@@ -104,8 +162,16 @@ class TerraUiTest {
     private val bio = "Я картограф, мой дом на Луне."
     private val memory = "Моё любимое созвездие — Лебедь."
 
+    private fun openStudio() {
+        tap(R.string.lt_studio)
+        // The studio reads its image directory on Dispatchers.IO. Wait for
+        // that result, not for an arbitrary number of rendered frames.
+        val start = title(R.string.sprite_start)
+        ui.waitUntil(10_000) { ui.onAllNodesWithText(start).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun createBot() {
-        tap("LittleTerras")
+        navigate("LittleTerras")
         tap(R.string.lt_new)
         type(R.string.lt_name, "Астра")
         type(R.string.lt_personality, "Подсказывает, как читать звёздные карты.")
@@ -162,7 +228,7 @@ class TerraUiTest {
     @Test fun studioCommitsPngAndGreenScreenOnlyToTheSelectedBot() {
         createBot()
         val bot = bots().single()
-        tap(R.string.lt_studio)
+        openStudio()
         tap(R.string.sprite_import)
         val picker = shadowOf(context).nextStartedActivityForResult
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.intent.action)
@@ -191,7 +257,7 @@ class TerraUiTest {
         assertEquals(0, Color.alpha(loadSpritePack(context, bot.id).frames.single().getPixel(0, 0)))
         assertNull(OverlayLink.active.value)
         restart()
-        tap(R.string.lt_studio)
+        openStudio()
         present(count)
         tap(R.string.sprite_green)
         tap(R.string.sprite_save)
@@ -200,7 +266,7 @@ class TerraUiTest {
     }
 
     @Test fun replacingTheQueryOnlyChangesMatchingText() {
-        tap("TerraCode")
+        navigate(title(R.string.lm_code))
         tap(R.string.ai_pad)
         type(R.string.pad_code, "val x = 5\nprintln(x)")
         tap(R.string.pad_search)
@@ -218,7 +284,7 @@ class TerraUiTest {
     @Test fun simplyOpeningTheStudioDoesNotRequestPermission() {
         org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false)
         createBot()
-        tap(R.string.lt_studio)
+        openStudio()
         val activity = shadowOf(context)
         assertNull(activity.peekNextStartedActivityForResult())
         assertNull(OverlayLink.active.value)

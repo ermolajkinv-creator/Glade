@@ -1,0 +1,30 @@
+<resources>
+    <string name="rule_library">Chat rules</string>
+    <string name="rule_none">No rule</string>
+    <string name="rule_explanation">Choose one rule for this conversation. It supplements your instructions starting with your next message.</string>
+    <string name="rule_new">Create rule</string>
+    <string name="rule_mine">My rules</string>
+    <string name="rule_starter">Built-in rules</string>
+    <string name="rule_edit">Edit rule</string>
+    <string name="rule_edit_named">Edit “%1$s”</string>
+    <string name="rule_edit_note">Changes apply to every chat that uses this rule.</string>
+    <string name="rule_delete">Delete rule</string>
+    <string name="rule_delete_confirm">Delete “%1$s”?</string>
+    <string name="rule_delete_note">This removes the rule from your library and disables it in all chats. Your messages stay in place.</string>
+    <string name="rule_name">Name</string>
+    <string name="rule_name_example">For example, “My project”</string>
+    <string name="rule_instruction">Instructions for AI</string>
+    <string name="rule_example">Use Kotlin for examples and support Android 8.</string>
+    <string name="rule_save_apply">Save and apply</string>
+    <string name="rule_title_used">Choose a different name</string>
+    <string name="rule_invalid">Check the length and characters</string>
+    <string name="rule_limit">You have %1$d rules. Delete one to create another.</string>
+    <string name="rule_short">Keep it short</string>
+    <string name="rule_short_text">Start with the answer. Use up to three sentences unless I ask for more detail.</string>
+    <string name="rule_step">One step at a time</string>
+    <string name="rule_step_text">Give me one step and wait for my reply. Offer a hint if I get stuck.</string>
+    <string name="rule_spoilers">No spoilers</string>
+    <string name="rule_spoilers_text">Ask how far along I am. Avoid revealing anything that happens later.</string>
+    <string name="rule_terms">Explain terms</string>
+    <string name="rule_terms_text">When you first use a foreign term, include an English translation in parentheses.</string>
+</resources>

@@ -20,26 +20,32 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val scheme = if (isSystemInDarkTheme()) darkColorScheme(
-                background = Color(0xFF101619), surface = Color(0xFF101619), onSurface = Color(0xFFF0F5F5),
-                surfaceContainer = Color(0xFF1F292D), surfaceContainerHigh = Color(0xFF263034),
-                surfaceContainerLow = Color(0xFF172023), primary = Color(0xFF77E7C8),
-                onPrimary = Color(0xFF033B30), primaryContainer = Color(0xFF164D43),
-                onPrimaryContainer = Color(0xFFADF8E2), secondaryContainer = Color(0xFF2C3947),
-                onSecondaryContainer = Color(0xFFDCE7FE), secondary = Color(0xFFB5C9ED),
-                onSurfaceVariant = Color(0xFFB4C4C7), outlineVariant = Color(0xFF38474B)
+                background = Color(0xFF131313), surface = Color(0xFF131313),
+                onBackground = Color(0xFFE9E9E9), onSurface = Color(0xFFE9E9E9),
+                surfaceContainerLowest = Color(0xFF1C1C1C), surfaceContainer = Color(0xFF262626),
+                surfaceContainerLow = Color(0xFF1D1D1D), surfaceContainerHigh = Color(0xFF303030),
+                surfaceContainerHighest = Color(0xFF353535),
+                primary = Color(0xFFE2E2E2), onPrimary = Color(0xFF101010),
+                primaryContainer = Color(0xFF333333), onPrimaryContainer = Color(0xFFF0F0F0),
+                secondaryContainer = Color(0xFF323232), onSecondaryContainer = Color(0xFFF1F1F1),
+                secondary = Color(0xFFDADADA), outline = Color(0xFF999999),
+                onSurfaceVariant = Color(0xFFC0C0C0), outlineVariant = Color(0xFF494949)
             ) else lightColorScheme(
-                background = Color(0xFFF7FAFC), surface = Color(0xFFF7FAFC), onSurface = Color(0xFF15282E),
-                surfaceContainer = Color(0xFFE9EFF2), surfaceContainerHigh = Color(0xFFE1E9EB),
-                surfaceContainerLow = Color(0xFFF1F6F7), primary = Color(0xFF006B5A),
-                onPrimary = Color.White, primaryContainer = Color(0xFFB7F3E2),
-                onPrimaryContainer = Color(0xFF003B30), secondaryContainer = Color(0xFFE1E8FA),
-                onSecondaryContainer = Color(0xFF1C334D), secondary = Color(0xFF355D97),
-                onSurfaceVariant = Color(0xFF455A62), outlineVariant = Color(0xFFC9D5D8)
+                background = Color(0xFFFCFCFA), surface = Color(0xFFFCFCFA),
+                onBackground = Color(0xFF20201E), onSurface = Color(0xFF20201E),
+                surfaceContainerLowest = Color(0xFFF3F3F0), surfaceContainer = Color(0xFFF0F0ED),
+                surfaceContainerLow = Color(0xFFF4F4F1), surfaceContainerHigh = Color(0xFFE8E8E5),
+                surfaceContainerHighest = Color(0xFFE1E1DD),
+                primary = Color(0xFF242422), onPrimary = Color.White,
+                primaryContainer = Color(0xFFE8E8E5), onPrimaryContainer = Color(0xFF171715),
+                secondaryContainer = Color(0xFFE4E4DF), onSecondaryContainer = Color(0xFF262624),
+                secondary = Color(0xFF41413F), outline = Color(0xFF787874),
+                onSurfaceVariant = Color(0xFF5C5C58), outlineVariant = Color(0xFFD7D7D1)
             )
             MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
-                        TerraChat(Modifier.widthIn(max = 756.dp).fillMaxSize())
+                        TerraChat(Modifier.fillMaxSize())
                     }
                 }
             }

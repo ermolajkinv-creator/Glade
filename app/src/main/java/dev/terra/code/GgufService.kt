@@ -35,12 +35,20 @@ internal fun supportsLocalGguf(): Boolean = Gguf.abi != null
 
 // File paths are never accepted over IPC. Recheck the fixed model after binding
 // because the user may have removed it while Android started the worker.
-private fun Context.activeModel(): File {
-    val file = File(filesDir.canonicalFile, "terracode/active.gguf")
-    require(file.isFile && file.canonicalFile == file && file.length() >= 64) { "Missing GGUF model" }
-    file.inputStream().use {
-        require(it.read() == 'G'.code && it.read() == 'G'.code && it.read() == 'U'.code && it.read() == 'F'.code) {
-            "Invalid GGUF model"
+private fun Context.activeModel(lite: Boolean): File {
+    return validatedModel(filesDir, lite)
+}
+
+internal fun validatedModel(filesDir: File, lite: Boolean): File {
+    val file = File(filesDir.canonicalFile, if (lite) "terracode/active.litertlm" else "terracode/active.gguf")
+    require(file.isFile && file.canonicalFile == file && file.length() >= 64) { "Missing local model" }
+    if (lite) {
+        checkLiteFile(file)
+    } else {
+        file.inputStream().use {
+            require(it.read() == 'G'.code && it.read() == 'G'.code && it.read() == 'U'.code && it.read() == 'F'.code) {
+                "Invalid GGUF model"
+            }
         }
     }
     return file
@@ -107,8 +115,9 @@ internal suspend fun generateGguf(
 ): String {
     val app = context.applicationContext
     check(supportsLocalGguf()) { "Unsupported ABI" }
-    withContext(Dispatchers.IO) { require(model.canonicalFile == app.activeModel()) }
-    val data = request(gpu, instruction, previous, prompt)
+    val lite = model == app.liteModel()
+    withContext(Dispatchers.IO) { require(model.canonicalFile == app.activeModel(lite)) }
+    val data = request(gpu, instruction, previous, prompt).apply { putBoolean("lite", lite) }
     val client = InferenceConnection()
     val intent = Intent(app, GgufService::class.java)
     var worker: Messenger? = null
@@ -197,7 +206,15 @@ class GgufService : Service() {
     private suspend fun infer(request: Bundle, reply: Messenger): String {
         val job = currentCoroutineContext().job
         job.ensureActive()
-        val path = activeModel().path.toByteArray()
+        val lite = request.getBoolean("lite")
+        val file = activeModel(lite)
+        if (lite) {
+            val speakers = requireNotNull(request.getStringArray("roles")).toList()
+            val turns = requireNotNull(request.getStringArray("texts")).toList()
+            require(turns.size in 1..8)
+            return liteReply(file, speakers, turns) { reply.result(PARTIAL, it) }
+        }
+        val path = file.path.toByteArray()
         val roles = requireNotNull(request.getStringArray("roles")).map { it.toByteArray() }.toTypedArray()
         val texts = requireNotNull(request.getStringArray("texts")).map { it.toByteArray() }.toTypedArray()
         require(roles.size in 1..8 && roles.size == texts.size)

@@ -42,6 +42,7 @@ internal fun Conversation.markdown(who: String, ru: Boolean) = buildString {
         appendLine("## $who")
         appendLine()
         appendLine(turn.answer)
+        turn.sources.forEachIndexed { index, hit -> appendLine("${index + 1}. <${hit.url}>") }
     }
     if (pad.source.isNotBlank()) {
         val fence = "~".repeat(maxOf(3, (Regex("~+").findAll(pad.source).maxOfOrNull { it.value.length } ?: 0) + 1))

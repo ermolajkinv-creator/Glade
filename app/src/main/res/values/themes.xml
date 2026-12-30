@@ -1,7 +1,7 @@
 <resources>
-    <style name="Theme.TerraCode" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#101719</item>
-        <item name="android:colorAccent">#74E7CE</item>
+    <style name="Theme.TerraCode" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FCFCFA</item>
+        <item name="android:colorAccent">#242422</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

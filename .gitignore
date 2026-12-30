@@ -13,3 +13,4 @@ local.properties
 *.gguf
 *.pem
 .env*
+*.litertlm

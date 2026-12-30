@@ -1,0 +1,19 @@
+<resources>
+    <string name="gal_chat">Chat models</string>
+    <string name="gal_media">Photo and audio</string>
+    <string name="gal_intro">Pick a text model and download it from Hugging Face in your browser. Come back here to import the file from Downloads and chat in TerraCode.</string>
+    <string name="gal_import">Go to .litertlm import</string>
+    <string name="gal_public">No Hugging Face sign-in needed</string>
+    <string name="gal_sign_in">Gemma 3 · sign-in required</string>
+    <string name="gal_license">Sign in to Hugging Face in your browser and accept the Gemma terms on the model page. Then return to download the file.</string>
+    <string name="gal_access">View Gemma terms</string>
+    <string name="gal_card">Model page</string>
+    <string name="gal_requirements">Allow space for a second copy of the file during import. Running a model also requires available RAM. Compatibility varies by model and device.</string>
+    <string name="gal_download">Download</string>
+    <string name="gal_external">Gallery requires Android 12 or later. Download models for these tasks in Gallery itself.</string>
+    <string name="gal_official">View Gallery on GitHub</string>
+    <string name="gal_image">Pick a photo or take a picture to ask about what you see.</string>
+    <string name="gal_audio">Transcribe and translate a recording.</string>
+    <string name="gal_video">Describe a scene to locate it on the video timeline.</string>
+    <string name="gal_browser_error">Unable to open the link. Check that a browser is installed.</string>
+</resources>

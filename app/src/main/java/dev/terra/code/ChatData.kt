@@ -48,7 +48,7 @@ internal fun Space.owner(bot: LittleTerra?): String = when (this) {
     Space.BOTS -> "bot_" + requireNotNull(bot).id
 }
 
-internal fun instructions(space: Space, bot: LittleTerra?, rule: String?, ru: Boolean): String {
+internal fun instructions(space: Space, bot: LittleTerra?, rule: String?, ru: Boolean, threadRule: String? = null): String {
     val base = when (space) {
         Space.CHAT -> if (ru)
             "Ты дружелюбный помощник. Поддерживай диалог, отвечай по существу на языке собеседника. Учитывай прошлые сообщения. Если нужно, уточни один важный вопрос. Для сложной темы приведи пример."
@@ -71,7 +71,7 @@ internal fun instructions(space: Space, bot: LittleTerra?, rule: String?, ru: Bo
     }
     val limit = if (ru) "Ты отвечаешь текстом. Не утверждай, что запускал код, читал файлы или управлял телефоном."
         else "You reply with text only. Never claim to have run code, read files or controlled the device."
-    return listOfNotNull(base, rule?.takeIf { space == Space.CHAT }, limit).joinToString("\n")
+    return listOfNotNull(base, rule?.takeIf { space == Space.CHAT }, threadRule?.take(320), limit).joinToString("\n")
 }
 
 internal data class CodeDraft(val name: String = "main.py", val source: String = "", val undo: String? = null) {
@@ -85,10 +85,10 @@ internal data class Conversation(
     val messages: List<Exchange> = emptyList(),
     val pad: CodeDraft = CodeDraft()
 ) {
-    fun answered(question: String, response: String, replace: Boolean): Conversation {
+    fun answered(question: String, response: String, replace: Boolean, sources: List<WebHit> = emptyList()): Conversation {
         val retained = if (replace && messages.lastOrNull()?.question == question) messages.dropLast(1) else messages
         return copy(title = title.ifBlank { question.lineSequence().first().trim().take(48) },
-            messages = (retained + Exchange(question, response.trim().take(12000))).takeLast(12))
+            messages = (retained + Exchange(question, response.trim().take(12000), sources.take(3))).takeLast(12))
     }
 
     fun encode(): String = JSONObject().put("id", id).put("title", title).put("messages", JSONArray(messages.saveChat()))
@@ -107,7 +107,7 @@ internal data class Conversation(
 
 // One private file per identity. Only the title index and current conversation
 // are decoded on entry. New, empty chats never evict existing conversations.
-internal class Dialogs(context: Context, owner: String) {
+internal class Dialogs(private val context: Context, private val owner: String) {
     private val store = context.getSharedPreferences("conversations_$owner", Context.MODE_PRIVATE)
 
     fun index(): List<Pair<String, String>> {
@@ -158,12 +158,16 @@ internal class Dialogs(context: Context, owner: String) {
     }
 
     fun remove(id: String) {
+        context.clearChatRule("$owner/$id")
         val order = JSONArray()
         index().filterNot { it.first == id }.forEach { (k, name) -> order.put(JSONArray().put(k).put(name)) }
         store.edit().remove("thread_$id").remove("pin_$id").putString("index", order.toString()).apply()
     }
 
-    fun erase() = store.edit().clear().apply()
+    fun erase() {
+        (index().map { it.first } + listOfNotNull(currentId())).distinct().forEach { context.clearChatRule("$owner/$it") }
+        store.edit().clear().apply()
+    }
     companion object { const val MAX = 12 }
 }
 

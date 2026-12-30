@@ -1,0 +1,17 @@
+<resources>
+    <string name="hub_qwen">Get Qwen 2.5 · %1$s</string>
+    <string name="hub_open">Hugging Face catalog</string>
+    <string name="hub_back">Back to results</string>
+    <string name="hub_close">Close catalog</string>
+    <string name="hub_query">Model or GGUF link</string>
+    <string name="hub_search">Search models</string>
+    <string name="hub_popular">Popular</string>
+    <string name="hub_intro">Enter a model name or paste a file link from huggingface.co. Try 0.5B or 1B Instruct models on a phone.\n\nHugging Face receives your search query. Chat messages stay on this device.</string>
+    <string name="hub_bad_link">Enter up to 96 characters or paste an https://huggingface.co model or GGUF file link without tokens.</string>
+    <string name="hub_empty">No results. Try another name.</string>
+    <string name="hub_no_files">No eligible files. Choose a public, single-file GGUF up to 64 GiB with a SHA-256 hash.</string>
+    <string name="hub_error">Could not load catalog data. Check your connection and model access, then try again.</string>
+    <string name="hub_files">Pick one GGUF file. Try Q4_K_M first and check your available RAM.</string>
+    <string name="hub_downloads">%1$s downloads this month</string>
+    <string name="hub_check">TerraCode verifies the SHA-256 hash from Hugging Face. Choose authors you trust. Compatibility depends on the model and device.</string>
+</resources>
