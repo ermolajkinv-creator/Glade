@@ -3,6 +3,11 @@
 package dev.glade.launcher
 
 import android.text.format.DateFormat
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.nestedscroll.*
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -41,17 +46,52 @@ import kotlinx.coroutines.isActive
 internal fun Workspace(
     state: LauncherState, model: LauncherViewModel, drag: DesktopDrag, widgets: WidgetController,
     widgetAdded: Int, editStyle: () -> Unit, pickWidget: () -> Unit,
-    show: (Int) -> Unit, openFolder: (Int) -> Unit
+    show: (Int) -> Unit, search: () -> Unit, openFolder: (Int) -> Unit
 ) {
     val byId = remember(state.apps) { state.apps.associateBy { it.id } }
-    val scroll = rememberScrollState()
-    val latestShow by rememberUpdatedState(show)
-    val latestStyle by rememberUpdatedState(editStyle)
     val style = LocalAppearance.current
-    val scheme = MaterialTheme.colorScheme
+    val split = LocalSplit.current
     val context = LocalContext.current
-    val density = LocalDensity.current
-    val edge = with(density) { 50.dp.toPx() }
+    val bloom = style.backdrop.colors()
+    val scroll = rememberScrollState()
+    val infoScroll = rememberScrollState()
+    val edge = with(LocalDensity.current) { 50.dp.toPx() }
+    var options by remember { mutableStateOf(false) }
+    val invoke by rememberUpdatedState<(HomeAction) -> Unit> { action ->
+        when (action) {
+            HomeAction.APPS -> show(ALL_APPS)
+            HomeAction.STYLE -> editStyle()
+            HomeAction.WIDGETS -> pickWidget()
+            HomeAction.SETTINGS -> context.open(Intent(Settings.ACTION_SETTINGS))
+            HomeAction.NONE -> Unit
+        }
+    }
+    val gesture by rememberUpdatedState<(Float) -> Unit> { dy ->
+        if (!drag.moving && !options) {
+            if (dy < -edge) invoke(HomeAction.APPS)
+            else if (dy > edge) invoke(style.swipeDown)
+        }
+    }
+    // A tall list of widgets keeps scrolling normally. Only the unused part
+    // of a swipe at either end can trigger a home screen gesture.
+    val overscroll = remember(drag) {
+        object : NestedScrollConnection {
+            var distance = 0f
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && !drag.moving) {
+                    if (consumed.y != 0f || available.y * distance < 0f) distance = 0f
+                    distance += available.y
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                gesture(distance)
+                distance = 0f
+                return Velocity.Zero
+            }
+        }
+    }
     LaunchedEffect(drag.moving) {
         if (!drag.moving) return@LaunchedEffect
         while (isActive) {
@@ -64,86 +104,100 @@ internal fun Workspace(
             }
         }
     }
-    val bloom = style.backdrop.colors()
-    val tinted = style.backdrop != Backdrop.SYSTEM
-    Column(
-        Modifier.fillMaxSize().bloomBackdrop(style.backdrop, bloom).pointerInput(drag) {
-            var distance = 0f
-            detectVerticalDragGestures(onDragStart = { distance = 0f },
-                onDragEnd = { if (!drag.moving && distance < -48.dp.toPx()) latestShow(ALL_APPS) }
-            ) { _, delta -> distance += delta }
-        }.safeDrawingPadding().padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        BoxWithConstraints(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth()
-            .onGloballyPositioned { drag.viewport = it.boundsInRoot() }) {
-            val compact = maxHeight < 320.dp
-            val useDials = style.dials && !compact && maxWidth >= 260.dp
-            val height = maxHeight
-            val widgetOffsets = remember { mutableMapOf<Int, Int>() }
-            LaunchedEffect(widgetAdded) {
-                if (widgetAdded > 0) {
-                    withFrameNanos { }
-                    widgetOffsets[widgetAdded]?.let { scroll.animateScrollTo(it) }
-                }
-            }
-            Column(Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = height)
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { latestStyle() }) },
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                if (useDials) {
-                    BloomHeader(state, bloom, editStyle, pickWidget)
-                } else ClockPanel(state, compact, editStyle, pickWidget)
-                state.desktop.widgets.forEachIndexed { index, placed ->
-                    key(placed.id) {
-                        WidgetPanel(placed, index, state.desktop.widgets.size, widgets, model,
-                            Modifier.onGloballyPositioned {
-                                widgetOffsets[placed.id] = it.positionInParent().y.roundToInt()
-                            })
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                DesktopGrid(state, model, drag, byId, show, openFolder)
+    val press = Modifier.pointerInput(drag, style.doubleTap) {
+        detectTapGestures(onLongPress = { options = true },
+            onDoubleTap = if (style.doubleTap == HomeAction.NONE) null else { _ -> invoke(style.doubleTap) })
+    }
+
+    @Composable fun Info(compact: Boolean) {
+        when (style.header) {
+            Header.GLANCE -> Glance(state, compact, editStyle, pickWidget)
+            Header.FLOWER -> if (compact) Glance(state, true, editStyle, pickWidget)
+                else BloomHeader(state, bloom, editStyle, pickWidget)
+            Header.DIGITAL -> ClockPanel(state, compact, editStyle, pickWidget)
+            Header.HIDDEN -> Unit
+        }
+        val offsets = remember { mutableMapOf<Int, Int>() }
+        LaunchedEffect(widgetAdded) {
+            if (widgetAdded > 0) {
+                withFrameNanos { }
+                val panel = if (split.info == null) scroll else infoScroll
+                offsets[widgetAdded]?.let { panel.animateScrollTo(it, tween(style.motion.duration(250))) }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        val dockShape = style.panelShape()
-        val onGlass = tinted && style.dock
-        val dockInk = if (onGlass) Color.White else scheme.onSurface
-        val glass = if (onGlass) Color.White.copy(alpha = .17f) else scheme.surfaceContainerHigh
-        Column(Modifier.widthIn(max = 468.dp).fillMaxWidth().clip(dockShape)
-            .dockSurface(style, dockShape).padding(8.dp)) {
-            Row(Modifier.fillMaxWidth()) {
-                state.slots.forEachIndexed { index, id ->
-                    val entry = byId[id]
-                    val action = if (entry == null) Modifier.clickable { show(index) }
-                        else Modifier.desktopGesture(drag, Held(entry.id),
-                            { context.launchApp(entry) }, { show(index) })
-                    // Clamp both axes together when four large favorites share a narrow dock.
-                    Box(Modifier.weight(1f).heightIn(min = 48.dp).then(action).padding(horizontal = 3.dp),
-                        contentAlignment = Alignment.Center) {
-                        if (entry != null) AppIcon(entry, model, entry.label)
-                        else Box(Modifier.iconTile(style.size).background(glass, style.iconShape()),
-                            contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Add, stringResource(R.string.pick, index + 1), tint = dockInk)
+        state.desktop.widgets.forEachIndexed { index, placed ->
+            key(placed.id) {
+                WidgetPanel(placed, index, state.desktop.widgets.size, widgets, model,
+                    Modifier.onGloballyPositioned {
+                        offsets[placed.id] = it.positionInParent().y.roundToInt()
+                    })
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().bloomBackdrop(style.backdrop, bloom)
+        .nestedScroll(overscroll).pointerInput(drag) {
+            var distance = 0f
+            detectVerticalDragGestures(onDragStart = { distance = 0f },
+                onDragEnd = { gesture(distance) }) { _, delta -> distance += delta }
+        }) {
+        split.info?.let { info ->
+            BoxWithConstraints(Modifier.fillMaxSize().pane(info).safeDrawingPadding()
+                .padding(12.dp)) {
+                val height = maxHeight
+                val compact = height < 300.dp || maxWidth < 260.dp
+                Column(Modifier.fillMaxWidth().verticalScroll(infoScroll).heightIn(min = height).then(press),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Info(compact)
+                    if (state.desktop.widgets.isEmpty() && !compact) {
+                        if (style.header == Header.GLANCE) {
+                            Spacer(Modifier.height(32.dp))
+                            BloomClock(Modifier.widthIn(max = 246.dp).fillMaxWidth(.7f).aspectRatio(1f),
+                                bloom.light, bloom.dark, bloom.ink)
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        FilledTonalButton(onClick = pickWidget) {
+                            Icon(Icons.Default.Add, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.widget_heading))
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
-                    .background(glass).clickable { show(ALL_APPS) }.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Search, stringResource(R.string.all_apps), tint = dockInk)
-                    Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.search), Modifier.weight(1f), color = dockInk,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                    Icon(Icons.Default.KeyboardArrowUp, null, tint = dockInk)
-                }
-                IconButton(onClick = { show(ADD_HOME) }, modifier = Modifier.background(glass, CircleShape)) {
-                    Icon(Icons.Default.Add, stringResource(R.string.pin), tint = dockInk)
+        }
+        Column(Modifier.fillMaxSize().pane(split.apps).safeDrawingPadding()
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            BoxWithConstraints(Modifier.weight(1f).widthIn(max = 780.dp).fillMaxWidth()
+                .onGloballyPositioned { drag.viewport = it.boundsInRoot() }) {
+                val compact = maxHeight < 320.dp || maxWidth < 260.dp
+                val height = maxHeight
+                Column(Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = height).then(press),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (split.info == null) Info(compact)
+                    Spacer(Modifier.height(if (compact) 4.dp else 12.dp))
+                    DesktopGrid(state, model, drag, byId, show, openFolder)
                 }
             }
+            PixelDock(state, byId, model, drag, show, search)
+        }
+    }
+    if (options) HomeOptions({ options = false }, editStyle, pickWidget, show)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeOptions(close: () -> Unit, style: () -> Unit, widget: () -> Unit, show: (Int) -> Unit) {
+    ModalBottomSheet(onDismissRequest = close) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Text(stringResource(R.string.home_options), style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 12.dp, bottom = 12.dp))
+            DropdownMenuItem(text = { Text(stringResource(R.string.style)) },
+                leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { close(); style() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.widget_heading)) },
+                leadingIcon = { Icon(Icons.Default.AddCircle, null) }, onClick = { close(); widget() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.pin)) },
+                leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { close(); show(ADD_HOME) })
         }
     }
 }
@@ -240,7 +294,7 @@ private fun WidgetPanel(placed: PlacedWidget, index: Int, count: Int, widgets: W
                         model: LauncherViewModel, modifier: Modifier) {
     var menu by remember { mutableStateOf(false) }
     val id = placed.id
-    val height by animateDpAsState(placed.height.dp, spring(.94f, 450f), label = "Widget height")
+    val height by animateDpAsState(placed.height.dp, tween(LocalAppearance.current.motion.duration(220)), label = "Widget height")
     val scheme = MaterialTheme.colorScheme
     Box(modifier.fillMaxWidth().padding(top = 12.dp).clip(LocalAppearance.current.panelShape())
         .background(scheme.surfaceContainer.copy(alpha = .92f))) {
@@ -281,9 +335,9 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
     val scheme = MaterialTheme.colorScheme
     val home = state.desktop
     val tinted = style.backdrop != Backdrop.SYSTEM
-    val labelInk = if (tinted) Color(0xFF1E0F1C) else Color.White
+    val labelInk = if (tinted) style.backdrop.colors().ink else Color.White
     val labelStyle = if (tinted) MaterialTheme.typography.labelMedium.copy(
-        fontWeight = FontWeight.Bold, shadow = Shadow(Color.White.copy(alpha = .58f), Offset(0f, 1f), 4f)
+        fontWeight = FontWeight.Bold, shadow = Shadow(Color.White.copy(alpha = .94f), Offset.Zero, 3f)
     ) else MaterialTheme.typography.labelMedium
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -304,23 +358,14 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
             drag.grid = DropGrid(it.positionInRoot(), it.size.width, rowHeight, columns, rows)
         }) {
             if (home.cells.isEmpty() && !drag.moving && home.widgets.isEmpty()) {
-                val swatch = style.backdrop.colors()
-                val paper = if (tinted) swatch.light else scheme.surfaceContainer
-                val ink = if (tinted) swatch.ink else scheme.onSurface
-                Surface(onClick = { show(ADD_HOME) },
-                    modifier = Modifier.align(Alignment.TopStart).padding(top = 4.dp),
-                    color = paper.copy(alpha = .94f), contentColor = ink,
-                    shape = style.panelShape()) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Add, null, tint = ink)
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(stringResource(R.string.add_apps), style = MaterialTheme.typography.titleSmall)
-                            Text(stringResource(R.string.drag_tip), style = MaterialTheme.typography.bodySmall,
-                                color = ink.copy(alpha = .88f))
-                        }
-                    }
+                FilledTonalButton(onClick = { show(ADD_HOME) },
+                    modifier = Modifier.align(if (LocalSplit.current.info != null) Alignment.TopCenter
+                        else Alignment.BottomCenter).padding(vertical = 12.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = scheme.surface.copy(.76f), contentColor = scheme.onSurface)) {
+                    Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.add_apps))
                 }
             }
             if (drag.moving) {
@@ -331,12 +376,12 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
                 }
             }
             for ((cell, item) in home.cells) key(item.key) {
-                val pos by animateIntOffsetAsState(position(cell), spring(.80f, 480f), label = "Shortcut")
+                val pos by animateIntOffsetAsState(position(cell), tween(style.motion.duration(245)), label = "Shortcut")
                 val scale by animateFloatAsState(when {
                     drag.held?.source == cell -> .78f
                     hover == cell -> 1.12f
                     else -> 1f
-                }, spring(.8f, 520f), label = "Drop")
+                }, tween(style.motion.duration(145)), label = "Drop")
                 var menu by remember { mutableStateOf(false) }
                 val entry = byId[item.key]
                 val title = if (item.folder) item.title.ifBlank { stringResource(R.string.folder) }
@@ -349,7 +394,7 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
                     Column(Modifier.fillMaxSize()
                         .desktopGesture(drag, Held(item.key, cell, item.folder), click = {
                             if (item.folder) openFolder(cell)
-                            else if (entry != null) context.launchApp(entry)
+                            else if (entry != null) context.launchApp(entry, model)
                             else menu = true
                         }, menu = { menu = true }),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -360,10 +405,15 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
                         if (style.labels) {
                             Spacer(Modifier.height(4.dp))
                             Text(title, Modifier.padding(horizontal = 1.dp)
-                                .then(if (tinted) Modifier else Modifier.background(
-                                    Color.Black.copy(alpha = .54f), CircleShape).padding(horizontal = 6.dp, vertical = 2.dp)),
+                                .then(when (style.backdrop) {
+                                    Backdrop.SYSTEM -> Modifier.background(
+                                        Color.Black.copy(alpha = .54f), CircleShape).padding(horizontal = 6.dp, vertical = 2.dp)
+                                    Backdrop.MIST -> Modifier.background(
+                                        Color.White.copy(alpha = .42f), CircleShape).padding(horizontal = 4.dp, vertical = 1.dp)
+                                    else -> Modifier
+                                }),
                                 color = labelInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                style = labelStyle)
+                                style = labelStyle, fontSize = style.labelSize.sp, lineHeight = (style.labelSize + 4).sp)
                         }
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

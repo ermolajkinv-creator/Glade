@@ -14,7 +14,7 @@ class AppearanceTest {
 
     @Test fun keepsOldDockAndIconPreferencesOnUpgrade() {
         val old = "1|true|22|TILE|40|6|false|false"
-        val expected = Appearance(true, 22, IconShape.TILE, 40, 6, labels = false, dock = false)
+        val expected = Appearance(true, 22, IconShape.TILE, 40, 6, labels = false, dock = false, dockCount = 4)
         assertEquals(expected, Appearance.decode(old))
         assertEquals(expected, Appearance.decode(Appearance.decode(old).encode()))
         assertEquals(expected, Appearance.decode("2|true|22|TILE|40|6|false|false|UNKNOWN"))
@@ -29,7 +29,7 @@ class AppearanceTest {
 
     @Test fun migrationEnlargesOnlyTheOldDefault() {
         val old = "2|true|22|TILE|52|4|true|true|COMPACT"
-        val current = Appearance(true, 22, IconShape.TILE, 72, 4, panel = PanelShape.COMPACT)
+        val current = Appearance(true, 22, IconShape.TILE, 72, 4, panel = PanelShape.COMPACT, dockCount = 4)
         assertEquals(current, Appearance.decode(old))
         assertEquals(72, Appearance.decode("1|false||CIRCLE|52|0|true|true").size)
         for (size in listOf(40, 48, 56, 64)) {
@@ -37,14 +37,15 @@ class AppearanceTest {
         }
     }
 
-    @Test fun wallpaperAndDialsPersistIndependentlyAtEverySize() {
-        for (choice in Backdrop.entries) for (dials in listOf(false, true)) {
+    @Test fun wallpaperAndHeaderPersistIndependentlyAtEverySize() {
+        for (choice in Backdrop.entries) for (header in Header.entries) {
             for (size in 40..92 step 4) {
-                val style = Appearance(size = size, backdrop = choice, dials = dials)
+                val style = Appearance(size = size, backdrop = choice, header = header)
                 assertEquals(style, Appearance.decode(style.encode()))
             }
         }
-        assertEquals(Appearance(), Appearance.decode("3|false||SOFT|93|0|true|true|ROUNDED|???|???"))
+        assertEquals(Appearance(shape = IconShape.SOFT, dockCount = 4),
+            Appearance.decode("3|false||SOFT|93|0|true|true|ROUNDED|???|???"))
     }
 
     @Test fun largeIconsHaveRoomAndPhoneLayoutsUseFourColumns() {
@@ -60,8 +61,50 @@ class AppearanceTest {
 
     @Test fun badSettingsRecover() {
         assertEquals(Appearance(), Appearance.decode(null))
-        assertEquals(Appearance(), Appearance.decode("1|oops|16777216|other|-1|72|oops|oops"))
+        assertEquals(Appearance(dockCount = 4), Appearance.decode("1|oops|16777216|other|-1|72|oops|oops"))
         assertEquals(Appearance(), Appearance.decode("2|true|22|TILE|40|6|false|false"))
+    }
+
+    @Test fun glade130CustomStyleRetainsBothModesWithTheOriginalDock() {
+        val old = "3|true|0|CLOVER|52|5|false|false|LEAF|IRIS|false"
+        val expected = Appearance(themed = true, accent = 0, shape = IconShape.CLOVER, size = 52,
+            columns = 5, labels = false, dock = false, panel = PanelShape.LEAF,
+            backdrop = Backdrop.IRIS, header = Header.DIGITAL, dockCount = 4)
+        assertEquals(expected, Appearance.decode(old))
+        assertEquals(expected.copy(header = Header.GLANCE), Appearance.decode(old.dropLast(5) + "true"))
+        val normal = Appearance.decode("3|false||SOFT|72|0|true|true|ROUNDED|CORAL|true")
+        assertTrue(normal.dock)
+        assertEquals(4, normal.dockCount)
+        assertEquals(0, normal.opacity)
+        assertEquals(Backdrop.CORAL, normal.backdrop)
+    }
+
+    @Test fun studioPreservesGesturesPanesAndIndependentGridChoices() {
+        for (fold in FoldMode.entries) for (motion in Motion.entries) for (action in HomeAction.entries) {
+            val value = Appearance(header = Header.HIDDEN, fold = fold, swapPanes = true,
+                dockCount = 6, search = false, suggestions = false, opacity = 100,
+                folderColumns = 2, drawerColumns = 8, labelSize = 16,
+                swipeDown = action, doubleTap = action, motion = motion)
+            assertEquals(value, Appearance.decode(value.encode()))
+        }
+    }
+
+    @Test fun corruptStudioFieldsRecoverWithoutLosingOtherSettings() {
+        val original = Appearance(shape = IconShape.TILE, themed = true, swapPanes = true,
+            columns = 4, backdrop = Backdrop.TIDE, labelSize = 10, suggestions = false)
+        val invalid = original.copy(dockCount = 0, folderColumns = 15, drawerColumns = -1,
+            opacity = 101, labelSize = 9).encode().replace("|AUTO|", "|OTHER|")
+        assertEquals(original.copy(labelSize = 12), Appearance.decode(invalid))
+        assertEquals(Appearance(), Appearance.decode(original.encode().substringBeforeLast('|')))
+        assertEquals(Appearance(), Appearance.decode("5" + original.encode().drop(1)))
+    }
+
+    @Test fun visualPresetsRespectPrivacyAndDevicePreferences() {
+        val active = Appearance(suggestions = false, swipeDown = HomeAction.APPS,
+            doubleTap = HomeAction.WIDGETS, motion = Motion.OFF, fold = FoldMode.DUAL, swapPanes = true)
+        val theme = Appearance(shape = IconShape.LEAF, backdrop = Backdrop.CORAL, header = Header.FLOWER)
+        assertEquals(active.copy(shape = theme.shape, backdrop = theme.backdrop, header = theme.header),
+            active.withPreset(theme))
     }
 
     @Test fun colorSyntax() {

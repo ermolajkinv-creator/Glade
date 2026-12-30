@@ -1,0 +1,7 @@
+<resources>
+    <string name="recent">Recently opened</string>
+    <string name="home_options">Home screen</string>
+    <string name="calendar_today">Open calendar</string>
+    <string name="terrak_alarm">Next alarm, %1$s</string>
+    <string name="device_options">Device settings</string>
+</resources>

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Glade"
+rootProject.name = "TerraK"
 include(":app")

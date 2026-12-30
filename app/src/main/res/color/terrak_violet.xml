@@ -1,0 +1,4 @@
+<gradient xmlns:android="http://schemas.android.com/apk/res/android"
+    android:type="linear"
+    android:startX="45" android:startY="49" android:endX="71" android:endY="77"
+    android:startColor="#4F42BF" android:centerColor="#8A8CFF" android:endColor="#D4C7FF"/>

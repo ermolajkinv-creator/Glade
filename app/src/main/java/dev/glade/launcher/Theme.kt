@@ -47,7 +47,7 @@ internal fun GladeTheme(appearance: Appearance, content: @Composable () -> Unit)
     val dark = isSystemInDarkTheme()
     val scheme = if (appearance.accent == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else remember(appearance.accent, dark) { palette(appearance.accent ?: 0x246859, dark) }
+    } else remember(appearance.accent, dark) { palette(appearance.accent ?: 0x425CA5, dark) }
     CompositionLocalProvider(LocalAppearance provides appearance) {
         MaterialTheme(colorScheme = scheme, content = content)
     }

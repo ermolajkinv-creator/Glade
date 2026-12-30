@@ -20,6 +20,8 @@ internal data class BloomColors(
     val light: Color, val dark: Color, val ink: Color
 )
 
+private val mist = BloomColors(Color(0xFFD4E5FF), Color(0xFF7797FF), Color(0xFF9AE5FF),
+    Color(0xFFDCE8FF), Color(0xFF324B9A), Color(0xFF14284D))
 private val coral = BloomColors(Color(0xFFFFC4B2), Color(0xFFFF435C), Color(0xFFFF829C),
     Color(0xFFFFD1BD), Color(0xFF83382F), Color(0xFF411311))
 private val iris = BloomColors(Color(0xFFEBC4FF), Color(0xFF9575FF), Color(0xFFFF96C6),
@@ -29,6 +31,7 @@ private val tide = BloomColors(Color(0xFFACF7E0), Color(0xFF37BCD2), Color(0xFF6
 
 @Composable
 internal fun Backdrop.colors(): BloomColors = when (this) {
+    Backdrop.MIST -> mist
     Backdrop.CORAL -> coral
     Backdrop.IRIS -> iris
     Backdrop.TIDE -> tide
@@ -43,6 +46,7 @@ internal fun Backdrop.colors(): BloomColors = when (this) {
 // The shader, paths and grid are kept in the draw cache. No bitmaps or frame timer.
 internal fun Modifier.bloomBackdrop(which: Backdrop, colors: BloomColors): Modifier {
     if (which == Backdrop.SYSTEM) return this
+    if (which == Backdrop.MIST) return mistBackdrop()
     return drawWithCache {
         val w = size.width
         val h = size.height
@@ -83,12 +87,13 @@ internal fun Modifier.bloomBackdrop(which: Backdrop, colors: BloomColors): Modif
 
 @Composable
 internal fun Modifier.dockSurface(style: Appearance, shape: Shape): Modifier {
-    if (!style.dock) return this
+    if (!style.dock || style.opacity == 0) return this
+    val alpha = style.opacity / 100f
     if (style.backdrop == Backdrop.SYSTEM) {
-        return background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .94f), shape)
+        return background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = alpha), shape)
     }
     val colors = style.backdrop.colors()
     return background(Brush.verticalGradient(listOf(
-        colors.ink.copy(alpha = .57f), colors.ink.copy(alpha = .8f)
+        colors.ink.copy(alpha = alpha * .78f), colors.ink.copy(alpha = alpha)
     )), shape)
 }

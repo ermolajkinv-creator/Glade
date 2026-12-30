@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.*
 import java.text.Collator
 import java.time.LocalDate
 
-const val SLOT_COUNT = 4
+const val SLOT_COUNT = 6
 
 class AppEntry(val component: ComponentName, val label: String, val info: ResolveInfo) {
     val id = component.flattenToString()
@@ -27,6 +27,7 @@ internal data class LauncherState(
     val desktop: Desktop = Desktop(),
     val apps: List<AppEntry> = emptyList(),
     val slots: List<String?> = List(SLOT_COUNT) { null },
+    val recent: List<String> = emptyList(),
     val date: LocalDate = LocalDate.now(),
     val battery: Float? = null,
     val loading: Boolean = true,
@@ -54,15 +55,20 @@ internal fun <T> List<T>.matching(query: String, label: (T) -> String): List<T> 
     return if (term.isEmpty()) this else filter { label(it).contains(term, ignoreCase = true) }
 }
 
+internal fun List<String>.opened(id: String) = (listOf(id) + (this - id)).take(SLOT_COUNT)
+
 class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     // Open both files before reading them. The very first frame should use the
     // saved icon size, wallpaper and favorites, including after Activity recreation.
     private val layout = app.getSharedPreferences("workspace", Context.MODE_PRIVATE)
     private val prefs = app.getSharedPreferences("dock", Context.MODE_PRIVATE)
+    private val savedStyle = Appearance.decode(prefs.getString("appearance", null))
     private val mutable = MutableStateFlow(LauncherState(
         desktop = Desktop.decode(layout.getString("layout", null)),
         slots = List(SLOT_COUNT) { prefs.getString("slot$it", null) },
-        appearance = Appearance.decode(prefs.getString("appearance", null))
+        appearance = savedStyle,
+        recent = if (savedStyle.suggestions) List(SLOT_COUNT) { prefs.getString("recent$it", null) }
+            .filterNotNull() else emptyList()
     ))
     internal val state = mutable.asStateFlow()
     private data class IconKey(val entry: AppEntry, val pixels: Int, val ink: Int?, val paper: Int)
@@ -155,6 +161,14 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
                         AppEntry(ComponentName(activity.packageName, activity.name), label, item)
                     }.distinctBy { it.id }.sortedWith(compareBy(collator) { it.label })
                 }
+                if (apps.isNotEmpty() && !prefs.contains("initialized")) {
+                    // Never overwrite an existing layout, even if a few slots are empty.
+                    if (prefs.all.isEmpty() && !layout.contains("layout")) {
+                        val favorites = withContext(Dispatchers.IO) { initialFavorites(app, apps) }
+                        if (prefs.all.isEmpty()) saveSlots(favorites)
+                    }
+                    prefs.edit { putBoolean("initialized", true) }
+                }
                 mutable.update { it.copy(apps = apps, loading = false) }
             } catch (e: CancellationException) {
                 throw e
@@ -178,18 +192,33 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     @androidx.annotation.MainThread
     fun setFavorite(slot: Int, entry: AppEntry?) {
-        val slots = mutable.value.slots.assign(slot, entry?.id)
+        if (slot !in 0 until SLOT_COUNT) return
+        saveSlots(mutable.value.slots.assign(slot, entry?.id))
+    }
+
+    private fun saveSlots(slots: List<String?>) {
         prefs.edit {
             slots.forEachIndexed { index, id -> putString("slot$index", id) }
         }
         mutable.update { it.copy(slots = slots) }
     }
 
+    fun launched(id: String) {
+        if (!state.value.appearance.suggestions) return
+        val recent = state.value.recent.opened(id)
+        prefs.edit { recent.forEachIndexed { index, item -> putString("recent$index", item) } }
+        mutable.update { it.copy(recent = recent) }
+    }
+
     @androidx.annotation.MainThread
     internal fun applyAppearance(appearance: Appearance) {
         // SharedPreferences.apply publishes in memory now and writes to disk asynchronously.
-        prefs.edit { putString("appearance", appearance.encode()) }
-        mutable.update { it.copy(appearance = appearance) }
+        prefs.edit {
+            putString("appearance", appearance.encode())
+            if (!appearance.suggestions) repeat(SLOT_COUNT) { remove("recent$it") }
+        }
+        mutable.update { it.copy(appearance = appearance,
+            recent = if (appearance.suggestions) it.recent else emptyList()) }
     }
 
     internal suspend fun icon(entry: AppEntry, ink: Int?, paper: Int, rasterDp: Int): ImageBitmap? {
@@ -207,4 +236,30 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             }
         }
     }
+}
+
+// Resolve standard Android actions on the very first install. Never open an intent
+// or pick an arbitrary third-party app as a fallback for a missing role.
+@Suppress("DEPRECATION")
+private fun initialFavorites(app: Application, entries: List<AppEntry>): List<String?> {
+    val pm = app.packageManager
+    val known = entries.associateBy { it.component.packageName }
+    val chosen = LinkedHashSet<String>()
+    val actions = listOf(
+        Intent(Intent.ACTION_DIAL),
+        Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")),
+        Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.org")),
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_EMAIL),
+        Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS),
+        Intent(android.provider.Settings.ACTION_SETTINGS),
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
+    )
+    for (intent in actions) {
+        val pkg = runCatching { pm.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName }.getOrNull()
+        known[pkg]?.let { chosen += it.id }
+        if (chosen.size == 5) break
+    }
+    return List(SLOT_COUNT) { chosen.elementAtOrNull(it) }
 }

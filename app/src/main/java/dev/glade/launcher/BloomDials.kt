@@ -118,7 +118,7 @@ internal fun BloomBattery(charge: Float?, modifier: Modifier, light: Color, dark
     }
     val description = if (level == null) stringResource(R.string.bloom_charge_unknown)
         else stringResource(R.string.battery, percent)
-    val progress by animateFloatAsState(level ?: 0f, tween(400), label = "Battery level")
+    val progress by animateFloatAsState(level ?: 0f, tween(LocalAppearance.current.motion.duration(400)), label = "Battery level")
     Spacer(modifier.semantics { contentDescription = description }.drawWithCache {
         val d = size.minDimension
         val c = Offset(size.width * .5f, size.height * .5f)

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Glade Home</string>
+    <string name="app_name" translatable="false">TerraK</string>
     <string name="battery">Battery %1$s</string>
     <string name="all_apps">All apps</string>
     <string name="search">Search apps</string>
@@ -12,7 +12,7 @@
     <string name="empty">No matching apps</string>
     <string name="failed">Couldn’t open this action</string>
     <string name="retry">Couldn’t load apps. Tap to retry</string>
-    <string name="style">Home style</string>
+    <string name="style">TerraK Studio</string>
     <string name="preview">Preview</string>
     <string name="reset">Reset</string>
     <string name="apply">Apply</string>
@@ -31,7 +31,7 @@
     <string name="size_value">%1$d dp</string>
     <string name="columns">Apps per row</string>
     <string name="auto">Auto</string>
-    <string name="columns_note">Glade fits fewer icons on narrow screens if needed.</string>
+    <string name="columns_note">TerraK fits fewer icons on narrow screens if needed.</string>
     <string name="labels">App names</string>
     <string name="dock">Dock background</string>
     <string name="default_home">Choose default launcher</string>

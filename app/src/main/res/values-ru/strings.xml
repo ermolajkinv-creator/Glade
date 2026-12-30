@@ -11,7 +11,7 @@
     <string name="empty">Приложения не найдены</string>
     <string name="failed">Не удалось выполнить действие</string>
     <string name="retry">Не удалось загрузить приложения. Повторить</string>
-    <string name="style">Стиль Glade</string>
+    <string name="style">Студия TerraK</string>
     <string name="preview">Предпросмотр</string>
     <string name="reset">Сбросить</string>
     <string name="apply">Применить</string>
@@ -30,7 +30,7 @@
     <string name="size_value">%1$d dp</string>
     <string name="columns">Иконок в ряду</string>
     <string name="auto">Авто</string>
-    <string name="columns_note">На узком экране Glade уменьшит число колонок, чтобы иконки поместились.</string>
+    <string name="columns_note">На узком экране TerraK уменьшит число колонок, чтобы иконки поместились.</string>
     <string name="labels">Названия приложений</string>
     <string name="dock">Фон дока</string>
     <string name="default_home">Выбрать основной лаунчер</string>

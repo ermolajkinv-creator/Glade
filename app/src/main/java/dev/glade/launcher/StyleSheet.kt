@@ -3,16 +3,9 @@
 
 package dev.glade.launcher
 
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -25,10 +18,10 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
@@ -38,138 +31,140 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import java.util.Locale
 import kotlin.math.roundToInt
 
 private val swatches = listOf(0x246859, 0x4267C5, 0x8952B7, 0xBB476B, 0xCE682E, 0x596066)
 private fun Int.hex() = String.format(Locale.ROOT, "%06X", this)
 
+private enum class StudioPage(val label: Int) {
+    HOME(R.string.studio_home), ICONS(R.string.studio_icons), GRID(R.string.studio_grid),
+    GESTURES(R.string.studio_gestures), FOLD(R.string.studio_fold)
+}
+
+private val classic = Appearance(shape = IconShape.SOFT, backdrop = Backdrop.CORAL,
+    header = Header.FLOWER, dockCount = 4, opacity = 75)
+
 @Composable
 internal fun StyleSheet(state: LauncherState, model: LauncherViewModel, dismiss: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("dock", Context.MODE_PRIVATE) }
     var saved by rememberSaveable { mutableStateOf<String?>(null) }
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    val mine = pending ?: remember(prefs) { prefs.getString("myStyle", null) }
     val draft = saved?.let { Appearance.decode(it) } ?: state.appearance
-    fun edit(next: Appearance) { saved = next.encode() }
+    var page by rememberSaveable { mutableStateOf(StudioPage.HOME) }
+    val pages = rememberSaveableStateHolder()
     var custom by rememberSaveable { mutableStateOf(false) }
     var hex by rememberSaveable { mutableStateOf("") }
     val invalid = custom && parseRGB(hex) == null
-    val context = LocalContext.current
-    // Keep the preview in sight while scrolling on phones. Give that space back
-    // to the controls in landscape, under the keyboard or with large text.
-    val pinPreview = LocalConfiguration.current.screenHeightDp >= 540 &&
+    fun edit(next: Appearance) { saved = next.encode() }
+    fun preset(next: Appearance) { custom = false; edit(next) }
+
+    val pinPreview = LocalConfiguration.current.screenHeightDp >= 620 &&
         LocalDensity.current.fontScale <= 1.35f && !WindowInsets.isImeVisible
     GladeTheme(draft) {
         val colors = MaterialTheme.colorScheme
-        ModalBottomSheet(
-            onDismissRequest = dismiss,
+        ModalBottomSheet(onDismissRequest = dismiss,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = colors.surface,
-            contentColor = colors.onSurface
-        ) {
-            Column(Modifier.fillMaxHeight(.95f).imePadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.style), Modifier.weight(1f),
-                        style = MaterialTheme.typography.headlineSmall)
-                    TextButton(onClick = { custom = false; edit(Appearance()) }) {
-                        Text(stringResource(R.string.reset))
-                    }
-                }
-                if (pinPreview) Box(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
-                    IconPreview(state, model)
-                }
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 10.dp)) {
-                    if (!pinPreview) IconPreview(state, model)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            containerColor = colors.surface, contentColor = colors.onSurface) {
+            Column(Modifier.fillMaxHeight(.97f).imePadding()) {
+                if (!WindowInsets.isImeVisible) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Section(R.string.size)
-                        Text(stringResource(R.string.size_value, draft.size), color = colors.primary)
-                    }
-                    Slider(value = draft.size.toFloat(), onValueChange = { edit(draft.copy(size = it.roundToInt())) },
-                        valueRange = 40f..MAX_ICON_DP.toFloat(), steps = (MAX_ICON_DP - 40) / 4 - 1)
-                    Section(R.string.bloom_title)
-                    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (choice in Backdrop.entries) {
-                            val label = when (choice) {
-                                Backdrop.CORAL -> R.string.bloom_coral
-                                Backdrop.IRIS -> R.string.bloom_iris
-                                Backdrop.TIDE -> R.string.bloom_tide
-                                Backdrop.SYSTEM -> R.string.bloom_system
-                            }
-                            val selected = draft.backdrop == choice
-                            FilterChip(selected = selected, onClick = { edit(draft.copy(backdrop = choice)) },
-                                label = { Text(stringResource(label)) },
-                                leadingIcon = {
-                                    if (choice == Backdrop.SYSTEM) Icon(Icons.Default.Home, null, Modifier.size(20.dp))
-                                    else Box(Modifier.size(22.dp).clip(CircleShape)
-                                        .bloomBackdrop(choice, choice.colors()), contentAlignment = Alignment.Center) {
-                                        if (selected) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = Color.Black)
-                                    }
-                                })
+                        Text(stringResource(R.string.style), Modifier.weight(1f),
+                            style = MaterialTheme.typography.headlineSmall, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                        TextButton(onClick = { pending = null; preset(Appearance()) }) {
+                            Text(stringResource(R.string.reset))
                         }
                     }
-                    Text(stringResource(R.string.bloom_scope), color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall)
-                    Toggle(R.string.bloom_dials, draft.dials) { edit(draft.copy(dials = it)) }
-                    HorizontalDivider()
-                    Toggle(R.string.themed, draft.themed) { edit(draft.copy(themed = it)) }
-                    Section(R.string.color)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = draft.accent == null && !custom, onClick = {
-                            custom = false
-                            edit(draft.copy(accent = null))
-                        }, label = { Text(stringResource(R.string.follow)) })
-                        FilterChip(selected = custom || (draft.accent != null && draft.accent !in swatches),
-                            onClick = {
-                                hex = (draft.accent ?: swatches.first()).hex()
-                                custom = true
-                                edit(draft.copy(accent = parseRGB(hex)))
-                            }, label = { Text(stringResource(R.string.custom)) })
+                    if (pinPreview) Preview(page, state, model)
+                    StudioTabs(page) { next ->
+                        // An unfinished hex entry never blocks Apply on another page.
+                        if (next != page && invalid) custom = false
+                        page = next
                     }
-                    FlowRow(Modifier.selectableGroup()) {
-                        swatches.forEach { rgb ->
-                            val selected = !custom && rgb == draft.accent
-                            val desc = stringResource(R.string.swatch, rgb.hex())
-                            Box(Modifier.size(48.dp).clip(CircleShape)
-                                .selectable(selected, role = Role.RadioButton) {
+                }
+                pages.SaveableStateProvider(page.name) {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 10.dp)) {
+                        if (!pinPreview && !WindowInsets.isImeVisible) Preview(page, state, model)
+                        when (page) {
+                            StudioPage.HOME -> {
+                                Section(R.string.studio_presets)
+                                val pixel = draft.withPreset(Appearance())
+                                val legacy = draft.withPreset(classic)
+                                val personal = mine?.let { draft.withPreset(Appearance.decode(it)) }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(draft == pixel, { preset(pixel) },
+                                        { Text(stringResource(R.string.studio_pixel)) })
+                                    FilterChip(draft == legacy, { preset(legacy) },
+                                        { Text(stringResource(R.string.studio_classic)) })
+                                    FilterChip(draft == personal && draft != pixel && draft != legacy,
+                                        { personal?.let(::preset) }, { Text(stringResource(R.string.studio_mine)) },
+                                        enabled = personal != null)
+                                }
+                                TextButton(onClick = { pending = draft.encode() },
+                                    enabled = pending != draft.encode()) {
+                                    Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(if (pending == draft.encode()) R.string.studio_saved
+                                        else R.string.studio_save))
+                                }
+                                HorizontalDivider()
+                                BackgroundOptions(draft, ::edit)
+                                Choices(R.string.studio_heading, draft.header, listOf(
+                                    Header.GLANCE to R.string.studio_glance, Header.FLOWER to R.string.studio_flower,
+                                    Header.DIGITAL to R.string.studio_digital, Header.HIDDEN to R.string.studio_hidden
+                                )) { edit(draft.copy(header = it)) }
+                                PanelOptions(draft, ::edit)
+                                TextButton(onClick = { context.open(Intent(Settings.ACTION_HOME_SETTINGS)) }) {
+                                    Icon(Icons.Default.Home, null)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(stringResource(R.string.default_home))
+                                }
+                            }
+                            StudioPage.ICONS -> {
+                                NumberSlider(R.string.size, draft.size, 40..MAX_ICON_DP, 4,
+                                    stringResource(R.string.size_value, draft.size)) { edit(draft.copy(size = it)) }
+                                ShapeOptions(draft, ::edit)
+                                Toggle(R.string.labels, draft.labels) { edit(draft.copy(labels = it)) }
+                                if (draft.labels) NumberSlider(R.string.studio_fonts, draft.labelSize, 10..16,
+                                    unit = "${draft.labelSize} sp") { edit(draft.copy(labelSize = it)) }
+                                HorizontalDivider()
+                                Toggle(R.string.themed, draft.themed) { edit(draft.copy(themed = it)) }
+                                Section(R.string.color)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = draft.accent == null && !custom, onClick = {
+                                        custom = false
+                                        edit(draft.copy(accent = null))
+                                    }, label = { Text(stringResource(R.string.follow)) })
+                                    FilterChip(selected = custom || (draft.accent != null && draft.accent !in swatches),
+                                        onClick = {
+                                            hex = (draft.accent ?: swatches.first()).hex()
+                                            custom = true
+                                            edit(draft.copy(accent = parseRGB(hex)))
+                                        }, label = { Text(stringResource(R.string.custom)) })
+                                }
+                                Swatches(if (custom) null else draft.accent) {
                                     custom = false
-                                    edit(draft.copy(accent = rgb))
-                                }.semantics { contentDescription = desc }.padding(4.dp)
-                                .then(if (selected) Modifier.border(2.dp, colors.primary, CircleShape)
-                                    else Modifier)
-                                .padding(4.dp).background(Color(rgb or 0xff000000.toInt()), CircleShape),
-                                contentAlignment = Alignment.Center) {
-                                if (selected) Icon(Icons.Default.Check, null, Modifier.size(20.dp), tint = Color.White)
+                                    edit(draft.copy(accent = it))
+                                }
+                                if (custom) OutlinedTextField(value = hex, onValueChange = { input ->
+                                    hex = input.take(8)
+                                    parseRGB(hex)?.let { edit(draft.copy(accent = it)) }
+                                }, label = { Text(stringResource(R.string.custom)) }, singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(), isError = invalid,
+                                    supportingText = { if (invalid) Text(stringResource(R.string.hex_hint)) })
                             }
+                            StudioPage.GRID -> GridOptions(draft, ::edit)
+                            StudioPage.GESTURES -> GestureOptions(draft, ::edit)
+                            StudioPage.FOLD -> FoldOptions(draft, ::edit)
                         }
-                    }
-                    if (custom) {
-                        OutlinedTextField(value = hex, onValueChange = { input ->
-                            hex = input.take(8)
-                            parseRGB(hex)?.let { edit(draft.copy(accent = it)) }
-                        }, label = { Text(stringResource(R.string.custom)) }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth(), isError = invalid,
-                            supportingText = { if (invalid) Text(stringResource(R.string.hex_hint)) })
-                    }
-                    ShapeOptions(draft, ::edit)
-                    Section(R.string.columns)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (count in listOf(0, 3, 4, 5, 6)) {
-                            FilterChip(selected = draft.columns == count,
-                                onClick = { edit(draft.copy(columns = count)) },
-                                label = { Text(if (count == 0) stringResource(R.string.auto) else count.toString()) })
-                        }
-                    }
-                    if (draft.columns != 0) Text(stringResource(R.string.columns_note),
-                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    Toggle(R.string.labels, draft.labels) { edit(draft.copy(labels = it)) }
-                    Toggle(R.string.dock, draft.dock) { edit(draft.copy(dock = it)) }
-                    HorizontalDivider()
-                    TextButton(onClick = { context.open(Intent(Settings.ACTION_HOME_SETTINGS)) }) {
-                        Icon(Icons.Default.Home, null)
-                        Spacer(Modifier.width(10.dp))
-                        Text(stringResource(R.string.default_home))
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
@@ -178,10 +173,206 @@ internal fun StyleSheet(state: LauncherState, model: LauncherViewModel, dismiss:
                         Text(stringResource(R.string.close))
                     }
                     Button(enabled = !invalid, onClick = {
+                        pending?.let { prefs.edit { putString("myStyle", it) } }
                         model.applyAppearance(draft)
                         dismiss()
                     }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.apply)) }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioTabs(selected: StudioPage, select: (StudioPage) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val scroll = LocalConfiguration.current.screenWidthDp < 350 || LocalDensity.current.fontScale > 1.15f
+    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)
+        .clip(CircleShape).background(colors.surfaceContainerHigh).padding(3.dp)
+        .then(if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+        .selectableGroup()) {
+        for (page in StudioPage.entries) {
+            val active = page == selected
+            Box((if (scroll) Modifier.widthIn(min = 70.dp) else Modifier.weight(1f))
+                .heightIn(min = 48.dp).clip(CircleShape)
+                .background(if (active) colors.primary else Color.Transparent)
+                .selectable(active, role = Role.Tab) { select(page) }.padding(horizontal = 3.dp),
+                contentAlignment = Alignment.Center) {
+                Text(stringResource(page.label), style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1, color = if (active) colors.onPrimary else colors.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Preview(page: StudioPage, state: LauncherState, model: LauncherViewModel) {
+    if (page == StudioPage.GESTURES) return
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center) {
+        if (page == StudioPage.FOLD) FoldPreview(LocalAppearance.current)
+        else IconPreview(state, model)
+    }
+}
+
+@Composable
+private fun NumberSlider(label: Int, value: Int, range: IntRange, step: Int = 1, unit: String,
+                         change: (Int) -> Unit) {
+    val title = stringResource(label)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Section(label) }
+        Text(unit, color = MaterialTheme.colorScheme.primary)
+    }
+    Slider(value = value.toFloat(), onValueChange = { change(it.roundToInt()) },
+        modifier = Modifier.semantics { contentDescription = title },
+        valueRange = range.first.toFloat()..range.last.toFloat(), steps = (range.last - range.first) / step - 1)
+}
+
+@Composable
+private fun <T> Choices(label: Int, selected: T, options: List<Pair<T, Int>>, change: (T) -> Unit) {
+    Section(label)
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((value, text) in options) {
+            FilterChip(selected == value, { change(value) }, { Text(stringResource(text)) })
+        }
+    }
+}
+
+@Composable
+private fun Columns(label: Int, selected: Int, choices: List<Int>, change: (Int) -> Unit) {
+    Section(label)
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (n in choices) {
+            FilterChip(selected == n, { change(n) }, { Text(if (n == 0) stringResource(R.string.auto) else n.toString()) })
+        }
+    }
+}
+
+@Composable
+private fun GridOptions(draft: Appearance, edit: (Appearance) -> Unit) {
+    Columns(R.string.studio_homescreen, draft.columns, listOf(0, 3, 4, 5, 6)) { edit(draft.copy(columns = it)) }
+    Columns(R.string.studio_drawer, draft.drawerColumns, listOf(0, 3, 4, 5, 6, 7, 8)) { edit(draft.copy(drawerColumns = it)) }
+    Columns(R.string.studio_folder, draft.folderColumns, listOf(2, 3, 4)) { edit(draft.copy(folderColumns = it)) }
+    Hint(R.string.columns_note)
+    HorizontalDivider(Modifier.padding(top = 12.dp))
+    Columns(R.string.studio_dock, draft.dockCount, listOf(3, 4, 5, 6)) { edit(draft.copy(dockCount = it)) }
+    Toggle(R.string.studio_search, draft.search) { edit(draft.copy(search = it)) }
+    Toggle(R.string.dock, draft.dock && draft.opacity > 0) {
+        edit(draft.copy(dock = it, opacity = draft.opacity.takeIf { opacity -> opacity > 0 } ?: 65))
+    }
+    if (draft.dock && draft.opacity > 0) {
+        NumberSlider(R.string.studio_alpha, draft.opacity, 5..100, 5,
+            "${draft.opacity}%") { edit(draft.copy(opacity = it)) }
+    }
+    HorizontalDivider()
+    Toggle(R.string.studio_recent, draft.suggestions) { edit(draft.copy(suggestions = it)) }
+    Hint(R.string.studio_privacy)
+}
+
+@Composable
+private fun GestureOptions(draft: Appearance, edit: (Appearance) -> Unit) {
+    val actions = listOf(HomeAction.NONE to R.string.studio_none, HomeAction.STYLE to R.string.studio_style,
+        HomeAction.APPS to R.string.studio_apps, HomeAction.WIDGETS to R.string.studio_widgets,
+        HomeAction.SETTINGS to R.string.studio_settings)
+    Hint(R.string.studio_empty)
+    Choices(R.string.studio_pull, draft.swipeDown, actions) { edit(draft.copy(swipeDown = it)) }
+    Choices(R.string.studio_twice, draft.doubleTap, actions) { edit(draft.copy(doubleTap = it)) }
+    HorizontalDivider(Modifier.padding(vertical = 12.dp))
+    Choices(R.string.studio_motion, draft.motion, listOf(Motion.STANDARD to R.string.studio_normal,
+        Motion.FAST to R.string.studio_fast, Motion.OFF to R.string.studio_off)) {
+        edit(draft.copy(motion = it))
+    }
+}
+
+@Composable
+private fun FoldOptions(draft: Appearance, edit: (Appearance) -> Unit) {
+    Choices(R.string.studio_fold_title, draft.fold, listOf(
+        FoldMode.AUTO to R.string.auto, FoldMode.SINGLE to R.string.studio_single,
+        FoldMode.DUAL to R.string.studio_dual)) { edit(draft.copy(fold = it)) }
+    Hint(when (draft.fold) {
+        FoldMode.AUTO -> R.string.studio_auto_tip
+        FoldMode.SINGLE -> R.string.studio_single_tip
+        FoldMode.DUAL -> R.string.studio_dual_tip
+    })
+    if (draft.fold != FoldMode.SINGLE) {
+        Toggle(R.string.studio_swap, draft.swapPanes) { edit(draft.copy(swapPanes = it)) }
+    }
+}
+
+@Composable
+private fun FoldPreview(style: Appearance) {
+    val split = style.fold != FoldMode.SINGLE
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.widthIn(max = 380.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        .background(colors.surfaceContainerHigh).bloomBackdrop(style.backdrop, style.backdrop.colors())
+        .padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        repeat(if (split) 2 else 1) { pane ->
+            val apps = split && (pane == 0) == style.swapPanes
+            Column(Modifier.weight(1f).background(colors.surface.copy(alpha = .9f), RoundedCornerShape(16.dp))
+                .padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (apps || !split) {
+                    repeat(2) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            repeat(4) { Box(Modifier.size(12.dp).background(colors.primary, style.iconShape())) }
+                        }
+                    }
+                } else {
+                    Box(Modifier.width(56.dp).height(30.dp).background(colors.primary, RoundedCornerShape(8.dp)))
+                }
+                Text(stringResource(when {
+                    !split -> R.string.studio_single
+                    apps -> R.string.studio_apps_dock
+                    else -> R.string.studio_widgets
+                }), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackgroundOptions(draft: Appearance, edit: (Appearance) -> Unit) {
+    Section(R.string.bloom_title)
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (choice in Backdrop.entries) {
+            val label = when (choice) {
+                Backdrop.MIST -> R.string.studio_mist
+                Backdrop.CORAL -> R.string.bloom_coral
+                Backdrop.IRIS -> R.string.bloom_iris
+                Backdrop.TIDE -> R.string.bloom_tide
+                Backdrop.SYSTEM -> R.string.bloom_system
+            }
+            val selected = draft.backdrop == choice
+            FilterChip(selected = selected, onClick = { edit(draft.copy(backdrop = choice)) },
+                label = { Text(stringResource(label)) },
+                leadingIcon = {
+                    if (choice == Backdrop.SYSTEM) Icon(Icons.Default.Home, null, Modifier.size(20.dp))
+                    else Box(Modifier.size(22.dp).clip(CircleShape)
+                        .bloomBackdrop(choice, choice.colors()), contentAlignment = Alignment.Center) {
+                        if (selected) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = Color.Black)
+                    }
+                })
+        }
+    }
+    Hint(R.string.bloom_scope)
+}
+
+@Composable
+private fun Swatches(selectedRGB: Int?, pick: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    FlowRow(Modifier.selectableGroup()) {
+        swatches.forEach { rgb ->
+            val selected = rgb == selectedRGB
+            val desc = stringResource(R.string.swatch, rgb.hex())
+            Box(Modifier.size(48.dp).clip(CircleShape)
+                .selectable(selected, role = Role.RadioButton) {
+                    pick(rgb)
+                }.semantics { contentDescription = desc }.padding(4.dp)
+                .then(if (selected) Modifier.border(2.dp, colors.primary, CircleShape)
+                    else Modifier)
+                .padding(4.dp).background(Color(rgb or 0xff000000.toInt()), CircleShape),
+                contentAlignment = Alignment.Center) {
+                if (selected) Icon(Icons.Default.Check, null, Modifier.size(20.dp), tint = Color.White)
             }
         }
     }
@@ -206,6 +397,10 @@ private fun ShapeOptions(draft: Appearance, edit: (Appearance) -> Unit) {
             ShapeOption(label, option.iconShape(), draft.shape == shape) { edit(option) }
         }
     }
+}
+
+@Composable
+private fun PanelOptions(draft: Appearance, edit: (Appearance) -> Unit) {
     Section(R.string.panel_style)
     Text(stringResource(R.string.panel_scope), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -225,53 +420,49 @@ private fun ShapeOptions(draft: Appearance, edit: (Appearance) -> Unit) {
 @Composable
 private fun ShapeOption(label: Int, mask: Shape, selected: Boolean, wide: Boolean = false, change: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val scale by animateFloatAsState(if (selected) 1f else .83f,
-        spring(dampingRatio = .58f, stiffness = 520f), label = "Shape selection")
     FilterChip(selected = selected, onClick = change, label = { Text(stringResource(label)) },
         leadingIcon = {
             Box(Modifier.size(if (wide) 32.dp else 22.dp, 22.dp)
-                .scale(scale).background(colors.primary, mask), contentAlignment = Alignment.Center) {
+                .background(colors.primary, mask), contentAlignment = Alignment.Center) {
                 if (selected) Icon(Icons.Default.Check, null, Modifier.size(14.dp), tint = colors.onPrimary)
             }
         })
 }
 
+
 @Composable
 private fun IconPreview(state: LauncherState, model: LauncherViewModel) {
-    val style = LocalAppearance.current
-    val entries = remember(state.apps, state.slots) {
-        val favorites = state.slots.mapNotNull { id -> state.apps.find { it.id == id } }
-        (favorites + state.apps.take(SLOT_COUNT)).distinctBy { it.id }.take(SLOT_COUNT)
+    val sample = LocalAppearance.current
+    val entries = remember(state.apps, state.slots, sample.dockCount) {
+        val favorites = state.slots.take(sample.dockCount).mapNotNull { id -> state.apps.find { it.id == id } }
+        (favorites + state.apps.take(sample.dockCount)).distinctBy { it.id }.take(sample.dockCount)
     }
     val desc = stringResource(R.string.preview)
-    AnimatedContent(
-        targetState = style.copy(columns = 0, labels = true),
-        transitionSpec = {
-            (fadeIn(tween(190)) + scaleIn(tween(230), initialScale = .94f)) togetherWith fadeOut(tween(150))
-        },
-        label = "Dock preview",
-        modifier = Modifier.semantics { contentDescription = desc }
-    ) { sample ->
-        GladeTheme(sample) {
-            val colors = MaterialTheme.colorScheme
-            Row(Modifier.fillMaxWidth().clip(sample.panelShape())
-                .bloomBackdrop(sample.backdrop, sample.backdrop.colors())
-                .padding(5.dp).dockSurface(sample, sample.panelShape())
-                .padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                repeat(SLOT_COUNT) { i ->
-                    Box(Modifier.weight(1f).heightIn(min = 48.dp).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
-                        val entry = entries.getOrNull(i)
-                        if (entry == null) {
-                            Box(Modifier.iconTile(sample.size).background(colors.primaryContainer, sample.iconShape()),
-                                contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Add, null, tint = colors.onPrimaryContainer)
-                            }
-                        } else AppIcon(entry, model, null)
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.widthIn(max = 468.dp).fillMaxWidth().clip(sample.panelShape())
+        .semantics { contentDescription = desc }
+        .background(colors.surfaceContainerHigh)
+        .bloomBackdrop(sample.backdrop, sample.backdrop.colors())
+        .padding(5.dp).dockSurface(sample, sample.panelShape())
+        .padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(sample.dockCount) { i ->
+            Box(Modifier.weight(1f).heightIn(min = 48.dp).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+                val entry = entries.getOrNull(i)
+                if (entry == null) {
+                    Box(Modifier.iconTile(sample.size).background(colors.primaryContainer, sample.iconShape()),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Add, null, tint = colors.onPrimaryContainer)
                     }
-                }
+                } else AppIcon(entry, model, null)
             }
         }
     }
+}
+
+@Composable
+private fun Hint(label: Int) {
+    Text(stringResource(label), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

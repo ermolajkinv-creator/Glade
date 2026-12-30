@@ -2,52 +2,99 @@ package dev.glade.launcher
 
 internal enum class IconShape { CIRCLE, SOFT, TILE, SQUIRCLE, FLOWER, CLOVER, DIAMOND, LEAF }
 internal enum class PanelShape { ROUNDED, COMPACT, LEAF }
+internal enum class Backdrop { MIST, CORAL, IRIS, TIDE, SYSTEM }
+internal enum class Header { GLANCE, FLOWER, DIGITAL, HIDDEN }
+internal enum class FoldMode { AUTO, SINGLE, DUAL }
+internal enum class HomeAction { NONE, STYLE, APPS, WIDGETS, SETTINGS }
+internal enum class Motion { STANDARD, FAST, OFF }
 
-internal enum class Backdrop { CORAL, IRIS, TIDE, SYSTEM }
 internal const val DEFAULT_ICON_DP = 72
 internal const val MAX_ICON_DP = 92
 
 internal data class Appearance(
     val themed: Boolean = false,
     val accent: Int? = null, // RGB without alpha. Null follows Material You.
-    val shape: IconShape = IconShape.SOFT,
+    val shape: IconShape = IconShape.CIRCLE,
     val size: Int = DEFAULT_ICON_DP,
     val columns: Int = 0, // Responsive grid
     val labels: Boolean = true,
     val dock: Boolean = true,
     val panel: PanelShape = PanelShape.ROUNDED,
-    val backdrop: Backdrop = Backdrop.CORAL,
-    val dials: Boolean = true
+    val backdrop: Backdrop = Backdrop.MIST,
+    val header: Header = Header.GLANCE,
+    val fold: FoldMode = FoldMode.AUTO,
+    val swapPanes: Boolean = false,
+    val dockCount: Int = 5,
+    val search: Boolean = true,
+    val suggestions: Boolean = true,
+    val opacity: Int = 0,
+    val folderColumns: Int = 3,
+    val drawerColumns: Int = 0,
+    val swipeDown: HomeAction = HomeAction.STYLE,
+    val doubleTap: HomeAction = HomeAction.NONE,
+    val motion: Motion = Motion.STANDARD,
+    val labelSize: Int = 12
 ) {
-    // Shared by local preferences and Android's saved state for an unapplied draft.
-    fun encode() = listOf(3, themed, accent ?: "", shape.name, size, columns, labels, dock,
-        panel.name, backdrop.name, dials)
-        .joinToString("|")
+    // Visual presets never change gestures, device layout or app history settings.
+    fun withPreset(preset: Appearance) = preset.copy(
+        suggestions = suggestions, swipeDown = swipeDown, doubleTap = doubleTap,
+        motion = motion, fold = fold, swapPanes = swapPanes
+    )
+
+    // All values are fixed-format primitives or enum names. Do not store free text here.
+    fun encode() = listOf(4, themed, accent ?: "", shape.name, size, columns, labels, dock,
+        panel.name, backdrop.name, header.name, fold.name, swapPanes, dockCount, search,
+        suggestions, opacity, folderColumns, drawerColumns, swipeDown.name, doubleTap.name,
+        motion.name, labelSize).joinToString("|")
 
     companion object {
+        private inline fun <reified E : Enum<E>> String?.choice(default: E): E =
+            enumValues<E>().find { it.name == this } ?: default
+
         fun decode(encoded: String?): Appearance {
             val p = encoded?.split('|') ?: return Appearance()
-            // Version 1 (Glade 1.1) ended at the dock visibility flag.
-            val legacy = when {
-                p.size == 8 && p[0] == "1" || p.size == 9 && p[0] == "2" -> true
-                p.size == 11 && p[0] == "3" -> false
+            val version = when {
+                p.size == 8 && p[0] == "1" -> 1
+                p.size == 9 && p[0] == "2" -> 2
+                p.size == 11 && p[0] == "3" -> 3
+                p.size == 23 && p[0] == "4" -> 4
                 else -> return Appearance()
             }
-            // Only replace the previous default. In v3 an explicit 52 dp choice persists.
-            val size = p[4].toIntOrNull()?.takeIf {
-                if (legacy) it in 40..64 && it != 52 else it in 40..MAX_ICON_DP
-            } ?: DEFAULT_ICON_DP
+            fun flag(index: Int, default: Boolean) = p.getOrNull(index)?.toBooleanStrictOrNull() ?: default
+            fun number(index: Int, range: IntRange, default: Int) =
+                p.getOrNull(index)?.toIntOrNull()?.takeIf { it in range } ?: default
+
+            // Glade 1.1–1.2 used 52 dp by default. From v3 onward 52 is an explicit choice.
+            val size = if (version < 3) number(4, 40..64, DEFAULT_ICON_DP).takeUnless { it == 52 }
+                ?: DEFAULT_ICON_DP else number(4, 40..MAX_ICON_DP, DEFAULT_ICON_DP)
+            val header = when (version) {
+                4 -> p[10].choice(Header.GLANCE)
+                3 -> if (flag(10, true)) Header.GLANCE else Header.DIGITAL
+                else -> Header.GLANCE
+            }
             return Appearance(
-                themed = p[1].toBooleanStrictOrNull() ?: false,
+                themed = flag(1, false),
                 accent = p[2].toIntOrNull()?.takeIf { it in 0..0xFFFFFF },
-                shape = IconShape.entries.find { it.name == p[3] } ?: IconShape.SOFT,
+                shape = p[3].choice(IconShape.CIRCLE),
                 size = size,
-                columns = p[5].toIntOrNull()?.takeIf { it in 3..6 } ?: 0,
-                labels = p[6].toBooleanStrictOrNull() ?: true,
-                dock = p[7].toBooleanStrictOrNull() ?: true,
-                panel = PanelShape.entries.find { it.name == p.getOrNull(8) } ?: PanelShape.ROUNDED,
-                backdrop = Backdrop.entries.find { it.name == p.getOrNull(9) } ?: Backdrop.CORAL,
-                dials = p.getOrNull(10)?.toBooleanStrictOrNull() ?: true
+                columns = number(5, 3..6, 0),
+                labels = flag(6, true),
+                dock = flag(7, true),
+                panel = p.getOrNull(8).choice(PanelShape.ROUNDED),
+                backdrop = p.getOrNull(9).choice(Backdrop.MIST),
+                header = header,
+                fold = p.getOrNull(11).choice(FoldMode.AUTO),
+                swapPanes = flag(12, false),
+                dockCount = if (version < 4) 4 else number(13, 3..6, 5),
+                search = flag(14, true),
+                suggestions = flag(15, true),
+                opacity = number(16, 0..100, 0),
+                folderColumns = number(17, 2..4, 3),
+                drawerColumns = number(18, 3..8, 0),
+                swipeDown = p.getOrNull(19).choice(HomeAction.STYLE),
+                doubleTap = p.getOrNull(20).choice(HomeAction.NONE),
+                motion = p.getOrNull(21).choice(Motion.STANDARD),
+                labelSize = number(22, 10..16, 12)
             )
         }
     }

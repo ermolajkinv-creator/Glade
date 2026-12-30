@@ -107,7 +107,8 @@ internal fun DragPreview(drag: DesktopDrag, state: LauncherState, model: Launche
     val held = drag.held ?: return
     val icon = state.apps.firstOrNull { it.id == held.key }
     val scale = remember { Animatable(.84f) }
-    LaunchedEffect(held) { scale.animateTo(1.12f, spring(.65f, 600f)) }
+    val duration = LocalAppearance.current.motion.duration(155)
+    LaunchedEffect(held) { scale.animateTo(1.12f, tween(duration)) }
     val appearance = LocalAppearance.current
     val edge = (appearance.size + 12).dp
     Box(Modifier.offset {

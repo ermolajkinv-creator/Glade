@@ -36,6 +36,9 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 internal const val ALL_APPS = -1
@@ -49,6 +52,7 @@ class MainActivity : ComponentActivity() {
     private var styling by mutableStateOf(false)
     private var picking by mutableStateOf(false)
     private var drawer by mutableStateOf(false)
+    private var searching by mutableStateOf(false)
     private var slot by mutableIntStateOf(ALL_APPS)
     private var folder by mutableIntStateOf(-1)
     private var reset by mutableIntStateOf(0)
@@ -80,6 +84,7 @@ class MainActivity : ComponentActivity() {
         isHome = intent.hasCategory(Intent.CATEGORY_HOME)
         enableEdgeToEdge()
         drawer = savedInstanceState?.getBoolean("drawer") ?: false
+        searching = savedInstanceState?.getBoolean("searching") ?: false
         slot = savedInstanceState?.getInt("slot", ALL_APPS) ?: ALL_APPS
         styling = savedInstanceState?.getBoolean("styling") ?: false
         picking = savedInstanceState?.getBoolean("picking") ?: false
@@ -98,6 +103,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             fun show(target: Int) {
+                searching = false
                 slot = target
                 concealed = false
                 drawer = true
@@ -131,24 +137,36 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = isHome || drawer || drag.moving) {
                     if (drag.moving) drag.cancel() else drawer = false
                 }
-                Box(Modifier.fillMaxSize()) {
+                FoldWindow(this@MainActivity, state.appearance) {
+                    val areas = LocalSplit.current
+                    val motion = state.appearance.motion
                     Workspace(state, model, drag, widgets, widgetAdded,
                         editStyle = { styling = true }, pickWidget = { picking = true },
-                        show = ::show, openFolder = { folder = it })
+                        show = ::show, search = { show(ALL_APPS); searching = true }, openFolder = { folder = it })
                     // Keep the initiating pointer target mounted until the gesture ends.
                     // A second Dialog window would cancel the pointer as the drawer closes.
+                    if (areas.info != null && drawer && !concealed) {
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(.14f))
+                            .clickable { drawer = false })
+                    }
                     AnimatedVisibility(
                         visible = drawer,
-                        modifier = Modifier.graphicsLayer { alpha = if (concealed) 0f else 1f },
-                        enter = fadeIn(tween(160)) + slideInVertically(spring(.9f, 430f)) { it / 3 },
-                        exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 5 }
+                        modifier = Modifier.fillMaxSize().pane(areas.apps)
+                            .graphicsLayer { alpha = if (concealed) 0f else 1f },
+                        enter = when (motion) {
+                            Motion.OFF -> EnterTransition.None
+                            Motion.FAST -> fadeIn(tween(100)) + slideInVertically(tween(140)) { it / 6 }
+                            Motion.STANDARD -> fadeIn(tween(170)) + slideInVertically(spring(.88f, 390f)) { it / 2 }
+                        },
+                        exit = if (motion == Motion.OFF) ExitTransition.None else
+                            fadeOut(tween(motion.duration(150))) + slideOutVertically(tween(motion.duration(200))) { it / 4 }
                     ) {
-                        Drawer(state, model, drag, slot, dismiss = { drawer = false },
+                        Drawer(state, model, drag, slot, searching, dismiss = { drawer = false },
                             pin = { add(it) }) { entry ->
                             when {
                                 slot >= 0 -> model.setFavorite(slot, entry)
                                 entry == null -> Unit
-                                slot == ALL_APPS -> launchApp(entry)
+                                slot == ALL_APPS -> launchApp(entry, model)
                                 slot == ADD_HOME -> add(entry)
                                 else -> add(entry, -3 - slot)
                             }
@@ -171,6 +189,7 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean("drawer", drawer)
         outState.putBoolean("styling", styling)
         outState.putBoolean("picking", picking)
+        outState.putBoolean("searching", searching)
         outState.putInt("slot", slot)
         outState.putInt("folder", folder)
         super.onSaveInstanceState(outState)
@@ -190,20 +209,28 @@ class MainActivity : ComponentActivity() {
 
 internal fun Context.notifyUser(label: Int) = Toast.makeText(this, label, Toast.LENGTH_SHORT).show()
 
-internal fun Context.launchApp(entry: AppEntry) {
-    open(Intent.makeMainActivity(entry.component).addFlags(
-        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-    ))
+internal fun Motion.duration(ms: Int) = when (this) {
+    Motion.OFF -> 0
+    Motion.FAST -> ms / 2
+    Motion.STANDARD -> ms
 }
 
-internal fun Context.open(intent: Intent) {
+internal fun Context.launchApp(entry: AppEntry, model: LauncherViewModel) {
+    if (open(Intent.makeMainActivity(entry.component).addFlags(
+        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+    ))) model.launched(entry.id)
+}
+
+internal fun Context.open(intent: Intent): Boolean {
     try {
         startActivity(intent)
+        return true
     } catch (_: android.content.ActivityNotFoundException) {
         notifyUser(R.string.failed)
     } catch (_: SecurityException) {
         notifyUser(R.string.failed)
     }
+    return false
 }
 
 // Clamp to the shorter side of the available cell. Using size() alone can
@@ -247,6 +274,7 @@ private fun Drawer(
     model: LauncherViewModel,
     drag: DesktopDrag,
     slot: Int,
+    searching: Boolean,
     dismiss: () -> Unit,
     pin: (AppEntry) -> Unit,
     select: (AppEntry?) -> Unit
@@ -255,6 +283,11 @@ private fun Drawer(
     val results = remember(query, state.apps) { state.apps.matching(query) { it.label } }
     val style = LocalAppearance.current
     val grid = rememberLazyGridState()
+    val suggested = remember(state.apps, state.recent) {
+        state.recent.mapNotNull { id -> state.apps.find { it.id == id } }
+    }
+    val request = remember { FocusRequester() }
+    LaunchedEffect(searching) { if (searching) request.requestFocus() }
     LaunchedEffect(query) { grid.scrollToItem(0) }
     val currentDismiss by rememberUpdatedState(dismiss)
     val scheme = MaterialTheme.colorScheme
@@ -290,7 +323,12 @@ private fun Drawer(
                 SearchBar(
                     inputField = {
                         SearchBarDefaults.InputField(
-                            query = query, onQueryChange = { query = it }, onSearch = { focus.clearFocus() },
+                            modifier = Modifier.focusRequester(request),
+                            query = query, onQueryChange = { query = it },
+                            onSearch = {
+                                focus.clearFocus()
+                                if (query.isNotBlank()) results.firstOrNull()?.let { select(it) }
+                            },
                             expanded = false, onExpandedChange = {},
                             placeholder = { Text(stringResource(R.string.search)) },
                             leadingIcon = { Icon(Icons.Default.Search, null) },
@@ -314,14 +352,27 @@ private fun Drawer(
                 state.loading && state.apps.isEmpty() -> CircularProgressIndicator()
                 results.isEmpty() && !state.failed -> Text(stringResource(R.string.empty))
                 else -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val columns = style.grid(maxWidth.value.toInt())
+                    val columns = style.copy(columns = style.drawerColumns).grid(maxWidth.value.toInt())
+                    val hasRecent = slot == ALL_APPS && query.isBlank() && style.suggestions && suggested.isNotEmpty()
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(columns), state = grid,
                         modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (hasRecent) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Text(stringResource(R.string.recent), Modifier.padding(start = 8.dp),
+                                    style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                            }
+                            items(suggested.take(columns), key = { "recent-" + it.id }) { entry ->
+                                AppCell(entry, model, drag, Modifier, pin = { pin(entry) }) { select(entry) }
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                HorizontalDivider(Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+                            }
+                        }
                         items(results, key = { it.id }) { entry ->
-                            AppCell(entry, model, drag, modifier = Modifier.animateItem(),
+                            AppCell(entry, model, drag, modifier = if (style.motion == Motion.OFF) Modifier else Modifier.animateItem(),
                                 pin = { pin(entry) }) { select(entry) }
                         }
                     }
@@ -349,7 +400,7 @@ private fun AppCell(entry: AppEntry, model: LauncherViewModel, drag: DesktopDrag
             if (labels) {
                 Spacer(Modifier.height(6.dp))
                 Text(entry.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelMedium)
+                    style = MaterialTheme.typography.labelMedium, fontSize = LocalAppearance.current.labelSize.sp)
             }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

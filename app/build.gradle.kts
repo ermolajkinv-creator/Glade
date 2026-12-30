@@ -12,8 +12,8 @@ android {
         applicationId = "dev.glade.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.3.0"
+        versionCode = 7
+        versionName = "2.0.0"
     }
     buildTypes {
         // Keep the installed 1.0 debug launcher and its dock intact.
@@ -37,6 +37,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.0")
     implementation("androidx.core:core-ktx:1.16.0")
+    implementation("androidx.window:window:1.3.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

@@ -12,7 +12,8 @@ class LauncherTest {
 
     @Test fun replacingAndRemovingPreserveFourSlots() {
         assertEquals(listOf("one", null, "new", null), slots.assign(2, "new").assign(3, null))
-        assertEquals(4, SLOT_COUNT)
+        assertEquals(6, SLOT_COUNT)
+        assertEquals("new", List<String?>(SLOT_COUNT) { null }.assign(5, "new")[5])
     }
 
     @Test fun batteryAcceptsArbitraryScalesAndEmptyCells() {
@@ -26,6 +27,11 @@ class LauncherTest {
         assertNull(batteryFraction(Int.MIN_VALUE, 100))
         assertNull(batteryFraction(105, 100))
         assertNull(batteryFraction(0, 0))
+    }
+
+    @Test fun recentLaunchesAreUniqueAndBounded() {
+        val history = (0..11).fold(emptyList<String>()) { list, i -> list.opened(i.toString()) }
+        assertEquals(listOf("8","11","10","9","7","6"), history.opened("8"))
     }
 
     @Test fun matchingTrimsInputIgnoresCaseAndPreservesOrder() {

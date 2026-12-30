@@ -10,11 +10,12 @@
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:icon="@drawable/ic_glade"
+        android:icon="@mipmap/ic_terrak"
         android:label="@string/app_name"
-        android:theme="@style/Theme.Glade">
+        android:theme="@style/Theme.TerraK">
         <activity
             android:name=".MainActivity"
+            android:resizeableActivity="true"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">

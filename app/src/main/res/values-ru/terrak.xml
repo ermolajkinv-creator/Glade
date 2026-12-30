@@ -1,0 +1,7 @@
+<resources>
+    <string name="recent">Недавно открытые</string>
+    <string name="home_options">Рабочий стол</string>
+    <string name="calendar_today">Открыть календарь</string>
+    <string name="terrak_alarm">Следующий будильник, %1$s</string>
+    <string name="device_options">Настройки устройства</string>
+</resources>
