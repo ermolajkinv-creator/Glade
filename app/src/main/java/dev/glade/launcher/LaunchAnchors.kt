@@ -58,7 +58,7 @@ internal class LaunchAnchors {
                 fun Flight?.replacesTile() = this != null && anchor.token === tile.token &&
                     anchor.icon != null && style.launchEffect == LaunchEffect.MORPH &&
                     progress >= GLYPH_HANDOFF && opacity > .5f
-                if (!motion.returning.replacesTile() && !motion.outgoing?.flight.replacesTile()) drawContent()
+                if (!motion.returning.replacesTile() && !motion.outgoing.replacesTile()) drawContent()
             }
         }
     }

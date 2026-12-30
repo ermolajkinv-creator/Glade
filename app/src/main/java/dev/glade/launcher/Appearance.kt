@@ -76,7 +76,8 @@ internal data class Appearance(
     val launchZoom: Boolean = true,
     val launchEffect: LaunchEffect = LaunchEffect.MORPH,
     val returnMotion: Boolean = true,
-    val launchDuration: Int = DEFAULT_LAUNCH_MS
+    val launchDuration: Int = DEFAULT_LAUNCH_MS,
+    val reachDrawer: Boolean = true
 ) {
     // Upsize gently on the inner display without shrinking an already large icon.
     fun autoInnerSize(): Int = maxOf(size, minOf(size + 4, 80))
@@ -88,11 +89,12 @@ internal data class Appearance(
         innerColumns = innerColumns, innerSize = innerSize, innerDrawerColumns = innerDrawerColumns,
         lockLayout = lockLayout, haptic = haptic, transition = transition, springiness = springiness,
         backgroundDepth = backgroundDepth, launchZoom = launchZoom,
-        launchEffect = launchEffect, returnMotion = returnMotion, launchDuration = launchDuration
+        launchEffect = launchEffect, returnMotion = returnMotion, launchDuration = launchDuration,
+        reachDrawer = reachDrawer
     )
 
     // All values are fixed-format primitives or enum names. Do not store free text here.
-    fun encode() = listOf(7, themed, accent ?: "", shape.name, size, columns, labels, dock,
+    fun encode() = listOf(8, themed, accent ?: "", shape.name, size, columns, labels, dock,
         panel.name, backdrop.name, header.name, fold.name, swapPanes, dockCount, search,
         suggestions, opacity, folderColumns, drawerColumns, swipeDown.name, doubleTap.name,
         motion.name, labelSize, innerColumns, innerSize, innerDrawerColumns, drawerList,
@@ -101,7 +103,7 @@ internal data class Appearance(
         gradientTop, gradientBottom, glassDock, glassFolders, dockRadius, dockSize, searchAbove,
         showBattery, showAlarm, rowGap, labelPills, boldLabels, lockLayout, haptic, transition.name,
         springiness, backgroundDepth, launchZoom, launchEffect.name, returnMotion,
-        launchDuration).joinToString("|")
+        launchDuration, reachDrawer).joinToString("|")
 
     companion object {
         private inline fun <reified E : Enum<E>> String?.choice(default: E): E =
@@ -117,6 +119,7 @@ internal data class Appearance(
                 p.size == 30 && p[0] == "5" -> 5
                 p.size == 57 && p[0] == "6" -> 6
                 p.size == 60 && p[0] == "7" -> 7
+                p.size == 61 && p[0] == "8" -> 8
                 else -> return Appearance()
             }
             fun flag(index: Int, default: Boolean) = p.getOrNull(index)?.toBooleanStrictOrNull() ?: default
@@ -129,7 +132,7 @@ internal data class Appearance(
             val size = if (version < 3) number(4, 40..64, DEFAULT_ICON_DP).takeUnless { it == 52 }
                 ?: DEFAULT_ICON_DP else number(4, 40..MAX_ICON_DP, DEFAULT_ICON_DP)
             val header = when (version) {
-                in 4..7 -> p[10].choice(Header.GLANCE)
+                in 4..8 -> p[10].choice(Header.GLANCE)
                 3 -> if (flag(10, true)) Header.GLANCE else Header.DIGITAL
                 else -> Header.GLANCE
             }
@@ -195,7 +198,8 @@ internal data class Appearance(
                 launchEffect = p.getOrNull(57).choice(LaunchEffect.MORPH),
                 returnMotion = flag(58, true),
                 launchDuration = p.getOrNull(59)?.toIntOrNull()?.takeIf { it in launchDurations }
-                    ?: DEFAULT_LAUNCH_MS
+                    ?: DEFAULT_LAUNCH_MS,
+                reachDrawer = flag(60, true)
             )
         }
     }

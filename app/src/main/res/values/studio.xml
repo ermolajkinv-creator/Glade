@@ -64,4 +64,7 @@
     <string name="studio_inner_drawer">Inner drawer columns</string>
     <string name="studio_fold_tip">TerraK uses these settings when it detects a fold or has at least 600 × 440 dp. For the cover display, use Icons and Layout.</string>
     <string name="studio_shared_tip">Both screens share apps and folders. Each remembers its own shortcut positions and widget heights.</string>
+    <string name="studio_reach_drawer">One-handed app drawer</string>
+    <string name="expand_drawer">Expand app drawer</string>
+    <string name="lower_drawer">Lower app drawer</string>
 </resources>

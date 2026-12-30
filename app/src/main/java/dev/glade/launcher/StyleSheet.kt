@@ -317,6 +317,7 @@ private fun GridOptions(draft: Appearance, edit: (Appearance) -> Unit) {
         edit(draft.copy(rowGap = it))
     }
     HorizontalDivider(Modifier.padding(top = 12.dp))
+    Toggle(R.string.studio_reach_drawer, draft.reachDrawer) { edit(draft.copy(reachDrawer = it)) }
     Choices(R.string.studio_drawer_mode, draft.drawerList,
         listOf(false to R.string.studio_tiles, true to R.string.studio_list)) {
         edit(draft.copy(drawerList = it))

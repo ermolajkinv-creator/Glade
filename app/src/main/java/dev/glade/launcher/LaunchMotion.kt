@@ -1,7 +1,6 @@
 package dev.glade.launcher
 
 import android.animation.ValueAnimator
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
@@ -10,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.delay
 
 internal fun Appearance.animateLaunch() =
     launchZoom && motion != Motion.OFF && ValueAnimator.areAnimatorsEnabled()
@@ -23,42 +21,55 @@ internal class Flight(val id: String, val anchor: LaunchAnchor, val style: Appea
     var opacity by mutableFloatStateOf(1f)
 }
 
-internal class Departure(id: String, anchor: LaunchAnchor, style: Appearance, val open: (Boolean) -> Boolean) {
-    val flight = Flight(id, anchor, style, 0f)
-    var dispatched by mutableStateOf(false)
-}
-
-/** Two independent tracks. Only the outgoing track can issue an Intent.
+/** The tap dispatches synchronously. These two tracks contain only artwork.
  * A Home press may interrupt an opening and a new tap may overlap a return.
  * Nothing is persisted across process death or across launcher windows.
  */
 internal class LaunchMotion {
     var hosted = false
-    var outgoing by mutableStateOf<Departure?>(null)
+    var outgoing by mutableStateOf<Flight?>(null)
     var returning by mutableStateOf<Flight?>(null)
     private var away: Flight? = null
+    private var lastId: String? = null
+    private var lastTap = 0L
 
     val depth: Float get() = maxOf(
-        outgoing?.flight?.let { launchDepth(it.progress) * it.opacity } ?: 0f,
+        outgoing?.let { launchDepth(it.progress) * it.opacity } ?: 0f,
         returning?.let { launchDepth(it.progress) * it.opacity } ?: 0f
     )
 
-    fun cancelPending() {
-        if (outgoing?.dispatched == false) outgoing = null
+    // Compose can miss a frame under load. Never schedule an Intent on its clock.
+    fun launch(id: String, flight: Flight?, now: Long, open: () -> Boolean) {
+        // Debounce only the same shortcut, even when animations are disabled.
+        // Never block a different target or carry a cooldown across Home.
+        if (lastId == id && now - lastTap < 160L) return
+        lastId = id
+        lastTap = now
+        outgoing = flight
+        if (!open()) {
+            lastId = null
+            outgoing = null
+        }
     }
 
     fun pause() {
-        cancelPending()
         returning = null
-        // Keep only the original artwork, never the action, while another app is active.
-        away = outgoing?.flight?.takeIf { it.style.returnMotion }
+        away = outgoing?.takeIf { it.style.returnMotion }
+    }
+
+    fun stop() {
+        // Once completely covered, Android supplies its own transition back to
+        // Home. Settle the icon locally instead of painting a second full splash.
+        away?.let { it.progress = minOf(it.progress, .18f) }
+        outgoing = null
     }
 
     fun resume(scene: MotionScene) {
+        lastId = null
         val prior = away
         away = null
         outgoing = null
-        if (prior != null && prior.style.animateLaunch()) {
+        if (prior != null && prior.progress > 0f && prior.style.animateLaunch()) {
             val current = scene.anchors.find(prior.id, null) ?: prior.anchor
             returning = Flight(prior.id, current, prior.style, prior.progress).also {
                 it.opacity = prior.opacity
@@ -68,6 +79,7 @@ internal class LaunchMotion {
 
     fun clear() {
         hosted = false
+        lastId = null
         away = null
         outgoing = null
         returning = null
@@ -75,7 +87,7 @@ internal class LaunchMotion {
 }
 
 @Composable
-internal fun LaunchHost(scene: MotionScene, homeRequest: Int) {
+internal fun LaunchHost(scene: MotionScene) {
     val motion = scene.motion
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val activity = LocalActivity.current
@@ -84,7 +96,7 @@ internal fun LaunchHost(scene: MotionScene, homeRequest: Int) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> motion.pause()
-                Lifecycle.Event.ON_STOP -> motion.outgoing = null
+                Lifecycle.Event.ON_STOP -> motion.stop()
                 Lifecycle.Event.ON_RESUME -> motion.resume(scene)
                 else -> Unit
             }
@@ -95,20 +107,15 @@ internal fun LaunchHost(scene: MotionScene, homeRequest: Int) {
             motion.clear()
         }
     }
-    DisposableEffect(homeRequest) {
-        motion.cancelPending()
-        onDispose { }
-    }
     val outgoing = motion.outgoing
     val returning = motion.returning
-    BackHandler(enabled = outgoing != null && !outgoing.dispatched) { motion.cancelPending() }
 
     // Do not block hit testing during the return. The next icon starts its
     // own expansion while the previous one completes underneath it.
     if (returning != null) {
         FlightLayer(returning, returning = true)
         LaunchedEffect(returning) {
-            val duration = returning.style.launchMillis
+            val duration = (returning.style.launchMillis * returning.start.coerceAtLeast(.5f)).toInt()
             animate(returning.progress, 0f, animationSpec = tween(duration, easing = LinearEasing)) { t, _ ->
                 returning.progress = t
             }
@@ -116,26 +123,17 @@ internal fun LaunchHost(scene: MotionScene, homeRequest: Int) {
         }
     }
     if (outgoing != null) {
-        val flight = outgoing.flight
+        val flight = outgoing
         FlightLayer(flight, returning = false)
         LaunchedEffect(outgoing) {
             val duration = flight.style.launchMillis
             animate(0f, 1f, animationSpec = tween(duration, easing = LinearEasing)) { time, _ ->
-                flight.progress = time
-                // Start the real task during the first third. Its window fades
-                // in concurrently with wallpaper, icon, dock and grid motion.
-                if (time >= .28f && motion.outgoing === outgoing && !outgoing.dispatched) {
-                    if (lifecycle.currentState == Lifecycle.State.RESUMED) {
-                        outgoing.dispatched = true
-                        if (!outgoing.open(true)) motion.outgoing = null
-                    } else motion.outgoing = null
-                }
+                if (motion.outgoing === flight) flight.progress = time
             }
             // In a normal handoff Home pauses while the target window is
             // becoming visible. Keep the last frame until ON_STOP or ON_RESUME
             // so a slow first draw cannot reveal the desktop between windows.
             // In split screen or when Home stays resumed we must release it here.
-            delay(65)
             fun retireHere() = lifecycle.currentState == Lifecycle.State.RESUMED ||
                 activity?.isInMultiWindowMode == true
             if (motion.outgoing !== outgoing || !retireHere()) return@LaunchedEffect

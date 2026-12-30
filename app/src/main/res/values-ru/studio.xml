@@ -64,4 +64,7 @@
     <string name="studio_inner_drawer">Колонок в меню приложений</string>
     <string name="studio_fold_tip">Эти настройки действуют при обнаружении сгиба или на экране от 600 × 440 dp. Внешний экран настраивается во вкладках «Иконки» и «Сетка».</string>
     <string name="studio_shared_tip">Приложения и папки общие. Расположение ярлыков и высота виджетов сохраняются отдельно для каждого экрана.</string>
+    <string name="studio_reach_drawer">Меню для одной руки</string>
+    <string name="expand_drawer">Развернуть меню приложений</string>
+    <string name="lower_drawer">Опустить меню приложений</string>
 </resources>

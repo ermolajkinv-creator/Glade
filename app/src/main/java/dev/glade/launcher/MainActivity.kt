@@ -12,9 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,9 +30,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,7 +106,7 @@ class MainActivity : ComponentActivity() {
                             if (entry != null) IconEditor(entry, model) { editor = null }
                             else if (!base.loading) LaunchedEffect(selected) { editor = null }
                         }
-                        LaunchHost(scene, reset)
+                        LaunchHost(scene)
                     }
                 }
             }
@@ -357,114 +356,119 @@ private fun Drawer(
     val request = remember { FocusRequester() }
     LaunchedEffect(searching) { if (searching) request.requestFocus() }
     LaunchedEffect(query) { grid.scrollToItem(0) }
-    val currentDismiss by rememberUpdatedState(dismiss)
     val scheme = MaterialTheme.colorScheme
     val surface = style.drawerColor?.asColor() ?: scheme.surfaceContainer
-    var pull by remember { mutableFloatStateOf(0f) }
-    val follow by animateFloatAsState(pull, if (pull == 0f) style.response(160) else snap(), label = "Pull")
-    Surface(Modifier.fillMaxSize().statusBarsPadding().graphicsLayer {
-        translationY = follow
-        scaleX = 1f - .04f * (follow / size.height.coerceAtLeast(1f)).coerceAtMost(1f)
-    }, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        color = surface, contentColor = if (style.drawerColor == null) scheme.onSurface else surface.readableText()) {
-        Column(
-            Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(horizontal = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(Modifier.fillMaxWidth().height(28.dp).pointerInput(Unit) {
-                var dy = 0f
-                detectVerticalDragGestures(onDragStart = { dy = 0f },
-                    onDragCancel = { pull = 0f }, onDragEnd = {
-                        if (dy > 32.dp.toPx()) currentDismiss() else pull = 0f
-                    }) { _, delta ->
-                    dy = (dy + delta).coerceAtLeast(0f)
-                    if (style.motion != Motion.OFF) pull = dy.coerceAtMost(180.dp.toPx())
+    val content = if (style.drawerColor == null) scheme.onSurface else surface.readableText()
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    DrawerSheet(surface, content, dismiss) {
+        if (slot != ALL_APPS) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val title = when {
+                    slot >= 0 -> stringResource(R.string.pick, slot + 1)
+                    slot == ADD_HOME -> stringResource(R.string.pin)
+                    else -> stringResource(R.string.add_to_folder)
                 }
-            }, contentAlignment = Alignment.Center) {
-                Box(Modifier.size(36.dp, 4.dp).background(scheme.outlineVariant, RoundedCornerShape(50)))
-            }
-            if (slot != ALL_APPS) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    val title = when {
-                        slot >= 0 -> stringResource(R.string.pick, slot + 1)
-                        slot == ADD_HOME -> stringResource(R.string.pin)
-                        else -> stringResource(R.string.add_to_folder)
-                    }
-                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    if (slot >= 0 && state.slots[slot] != null) {
-                        TextButton(onClick = { select(null) }) { Text(stringResource(R.string.remove)) }
-                    }
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (slot >= 0 && state.slots[slot] != null) {
+                    TextButton(onClick = { select(null) }) { Text(stringResource(R.string.remove)) }
                 }
             }
-            val focus = LocalFocusManager.current
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SearchBar(
-                    inputField = {
-                        SearchBarDefaults.InputField(
-                            modifier = Modifier.focusRequester(request),
-                            query = query, onQueryChange = { query = it },
-                            onSearch = {
-                                focus.clearFocus()
-                                if (query.isNotBlank()) results.firstOrNull()?.let { select(it) }
-                            },
-                            expanded = false, onExpandedChange = {},
-                            placeholder = { Text(stringResource(R.string.search)) },
-                            leadingIcon = { Icon(Icons.Default.Search, null) },
-                            trailingIcon = {
-                                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
-                                    Icon(Icons.Default.Close, stringResource(R.string.clear))
+        }
+        if (state.failed) TextButton(onClick = model::refresh) { Text(stringResource(R.string.retry)) }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val tiles = style.copy(drawerList = false).fitted(maxWidth.value.toInt(), drawer = true)
+            val fitted = if (style.drawerList) style.copy(columns = 1, size = 48) else tiles
+            val hasRecent = slot == ALL_APPS && query.isBlank() && style.suggestions &&
+                suggested.isNotEmpty() && !typing
+            val pinned = hasRecent && maxHeight >= (tiles.size + 180).dp
+            val titleColor = if (style.drawerColor == null) scheme.primary else content
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    when {
+                        state.loading && state.apps.isEmpty() -> CircularProgressIndicator()
+                        results.isEmpty() && !state.failed -> Text(stringResource(R.string.empty))
+                        else -> LazyVerticalGrid(
+                            columns = GridCells.Fixed(fitted.columns), state = grid,
+                            modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp,
+                                if (query.isBlank()) Alignment.Top else Alignment.Bottom)
+                        ) {
+                            // A short landscape pane needs all of its height to scroll.
+                            if (hasRecent && !pinned) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    Text(stringResource(R.string.recent), Modifier.padding(start = 8.dp),
+                                        style = MaterialTheme.typography.labelLarge, color = titleColor)
+                                }
+                                items(suggested.take(if (style.drawerList) 3 else fitted.columns),
+                                    key = { "recent-" + it.id }) { entry ->
+                                    AppCell(entry, model, drag, fitted, Modifier, pin = { pin(entry) }) { select(entry) }
+                                }
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    HorizontalDivider(Modifier.padding(horizontal = 8.dp))
                                 }
                             }
-                        )
-                    },
-                    expanded = false, onExpandedChange = {},
-                    modifier = Modifier.weight(1f), windowInsets = WindowInsets(0)
-                ) {}
-                IconButton(onClick = {
-                    model.applyAppearance(state.appearance.copy(drawerList = !style.drawerList))
-                }, modifier = Modifier.padding(top = 6.dp)) {
-                    if (style.drawerList) GridIcon(stringResource(R.string.studio_tiles))
-                    else Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.studio_list))
-                }
-                IconButton(onClick = dismiss, modifier = Modifier.padding(top = 6.dp)) {
-                    Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.hide_drawer))
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            if (state.failed) TextButton(onClick = model::refresh) { Text(stringResource(R.string.retry)) }
-            when {
-                state.loading && state.apps.isEmpty() -> CircularProgressIndicator()
-                results.isEmpty() && !state.failed -> Text(stringResource(R.string.empty))
-                else -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val fitted = if (style.drawerList) style.copy(columns = 1, size = 48)
-                        else style.fitted(maxWidth.value.toInt(), drawer = true)
-                    val columns = fitted.columns
-                    val hasRecent = slot == ALL_APPS && query.isBlank() && style.suggestions && suggested.isNotEmpty()
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(columns), state = grid,
-                        modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (hasRecent) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                Text(stringResource(R.string.recent), Modifier.padding(start = 8.dp),
-                                    style = MaterialTheme.typography.labelLarge, color = if (style.drawerColor == null) scheme.primary else LocalContentColor.current)
-                            }
-                            items(suggested.take(if (style.drawerList) 3 else columns), key = { "recent-" + it.id }) { entry ->
-                                AppCell(entry, model, drag, fitted, Modifier, pin = { pin(entry) }) { select(entry) }
-                            }
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                HorizontalDivider(Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+                            items(results, key = { it.id }) { entry ->
+                                AppCell(entry, model, drag, fitted,
+                                    modifier = if (style.motion == Motion.OFF) Modifier else Modifier.animateItem(),
+                                    pin = { pin(entry) }) { select(entry) }
                             }
                         }
-                        items(results, key = { it.id }) { entry ->
-                            AppCell(entry, model, drag, fitted, modifier = if (style.motion == Motion.OFF) Modifier else Modifier.animateItem(),
-                                pin = { pin(entry) }) { select(entry) }
+                    }
+                }
+                if (pinned) {
+                    HorizontalDivider(Modifier.padding(horizontal = 8.dp))
+                    Text(stringResource(R.string.recent), Modifier.padding(start = 8.dp, top = 8.dp),
+                        style = MaterialTheme.typography.labelLarge, color = titleColor)
+                    Row(Modifier.fillMaxWidth()) {
+                        suggested.take(tiles.columns).forEach { entry ->
+                            key(entry.id) {
+                                AppCell(entry, model, drag, tiles, Modifier.weight(1f),
+                                    pin = { pin(entry) }) { select(entry) }
+                            }
                         }
+                        if (suggested.size < tiles.columns) Spacer(Modifier.weight((tiles.columns - suggested.size).toFloat()))
                     }
                 }
             }
         }
+        val focus = LocalFocusManager.current
+        val searchLabel = stringResource(R.string.search)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SearchBar(
+                inputField = {
+                    SearchBarDefaults.InputField(
+                        modifier = Modifier.focusRequester(request).semantics { contentDescription = searchLabel },
+                        query = query, onQueryChange = { query = it },
+                        onSearch = {
+                            focus.clearFocus()
+                            if (query.isNotBlank()) results.firstOrNull()?.let { select(it) }
+                        },
+                        expanded = false, onExpandedChange = {},
+                        placeholder = {
+                            Text(stringResource(R.string.studio_action_search), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        leadingIcon = { Icon(Icons.Default.Search, null) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Default.Close, stringResource(R.string.clear))
+                            }
+                        }
+                    )
+                },
+                expanded = false, onExpandedChange = {},
+                modifier = Modifier.weight(1f), windowInsets = WindowInsets(0)
+            ) {}
+            IconButton(onClick = {
+                model.applyAppearance(state.appearance.copy(drawerList = !style.drawerList))
+            }, modifier = Modifier.padding(top = 6.dp)) {
+                if (style.drawerList) GridIcon(stringResource(R.string.studio_tiles))
+                else Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.studio_list))
+            }
+            IconButton(onClick = dismiss, modifier = Modifier.padding(top = 6.dp)) {
+                Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.hide_drawer))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
     }
 }
 

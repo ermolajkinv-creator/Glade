@@ -1,8 +1,8 @@
 # TerraK
 
-[Скачать APK 2.3.1 · Download](https://github.com/ermolajkinv-creator/Glade/releases/tag/v2.3.1) · [English](#english) · [GPL-3.0](LICENSE)
+[Скачать APK 2.3.2 · Download](https://github.com/ermolajkinv-creator/Glade/releases/tag/v2.3.2) · [English](#english) · [GPL-3.0](LICENSE)
 
-Лаунчер для Android 8 и новее. TerraK продолжает Glade Home. Установи обновление поверх TerraK 2.0–2.3.0 или Glade Home 1.1–1.3, чтобы сохранить виджеты, папки, ярлыки и избранное. Тестовый Glade 1.0 использует другой пакет и остаётся отдельно.
+Лаунчер для Android 8 и новее. TerraK продолжает Glade Home. Установи обновление поверх TerraK 2.0–2.3.1 или Glade Home 1.1–1.3, чтобы сохранить виджеты, папки, ярлыки и избранное. Тестовый Glade 1.0 использует другой пакет и остаётся отдельно.
 
 **Попробовать** можно из списка приложений. Чтобы заменить основной рабочий стол, открой **шестерёнку → Стол → Выбрать основной лаунчер → TerraK**. Та же кнопка позволяет вернуться к прежнему лаунчеру.
 
@@ -14,6 +14,14 @@
 
 *Снимки с тестовыми приложениями.* [Полностью раскрытый экран](docs/unfolded.png) · [Горизонтальный сгиб](docs/tabletop.png) · [Настройка значка](docs/icon.png)
 
+## Меню для одной руки
+
+<img src="docs/one-hand.png" height="420" alt="Нижнее меню с тестовыми приложениями и поиском" />
+
+На высоком узком экране проведи вверх по рабочему столу. Меню откроется внизу. Над строкой поиска будут недавно открытые приложения. Кнопки переключения сетки и списка и закрытия меню находятся рядом с поиском. При вводе текста короткий список результатов располагается прямо над строкой.
+
+Нажми на ручку меню или потяни её вверх, чтобы развернуть список. Повторное нажатие опускает меню. Если хочешь всегда открывать список на всю высоту, выключи **Студия TerraK → Сетка → Меню для одной руки** и нажми **Применить**. На широких и низких экранах меню занимает всю доступную высоту.
+
 ## Параллельные анимации
 
 <p>
@@ -21,13 +29,13 @@
   <img src="docs/gestures.png" height="384" alt="Жесты и предпросмотр эффекта в Студии" />
 </p>
 
-*Тест показывает анимацию лаунчера с замедлением в четыре раза. «Музыка» сворачивается, затем тест нажимает «Почту». Окна Android в запись не входят.*
+*Тест версии 2.3.1 показывает анимацию лаунчера с замедлением в четыре раза. «Музыка» сворачивается, затем тест нажимает «Почту». Окна Android в запись не входят.*
 
-В версии 2.3.1 значок раскрывается один раз. TerraK просит Android плавно показать окно за 120 мс без дополнительного увеличения или сдвига. Если нажать «Домой» во время запуска, карточка начнёт сворачиваться с текущего размера и плавно исчезнет.
+В версии 2.3.2 TerraK передаёт запуск в Android сразу при отпускании значка. Длительность анимации больше не влияет на момент передачи. Лаунчер запрашивает плавное появление окна за 90 мс. Прошивка и само приложение могут добавлять свои переходы.
 
 Открой **Студия TerraK → Жесты → Анимации приложений**. Выбери «Из иконки», «Подъём» или «Проявление». Коснись миниатюры, чтобы повторить переход, затем нажми **Применить**. По умолчанию выбран первый эффект и длительность 220 мс. Ползунок меняет её от 140 до 320 мс. Режим «Быстро» делит время пополам.
 
-При нажатии на значок приложения сетка и док отдаляются, обои приближаются, а значок раскрывается в цвете приложения. TerraK передаёт запуск Android ещё во время движения. Вернувшись домой, можешь сразу открыть следующее приложение, пока предыдущее сворачивается. Выключатель «Анимация возврата» управляет этим эффектом отдельно.
+При нажатии на значок приложения сетка и док отдаляются, обои приближаются, а значок раскрывается в цвете приложения. Вернувшись домой, можешь сразу открыть следующее приложение, пока предыдущее сворачивается. Выключатель «Анимация возврата» управляет этим эффектом отдельно.
 
 На Fold переход остаётся в пределах выбранной панели. Android и оболочка телефона управляют окном самого приложения и могут изменить финальную часть перехода. Лаунчер использует значок приложения и не записывает содержимое чужих окон.
 
@@ -105,7 +113,7 @@
 
 ## English
 
-TerraK is the next version of Glade Home. Install the signed APK over TerraK 2.0–2.3.0 or Glade Home 1.1–1.3 for an in-place update. Your existing wallpaper, icon choices, shortcuts, folders, widgets and favorites carry over. The original debug app uses a separate package.
+TerraK is the next version of Glade Home. Install the signed APK over TerraK 2.0–2.3.1 or Glade Home 1.1–1.3 for an in-place update. Your existing wallpaper, icon choices, shortcuts, folders, widgets and favorites carry over. The original debug app uses a separate package.
 
 Open **TerraK Studio → Home → Pixel → Apply** to switch to the new design. The gear, a downward swipe, or a long press on empty space opens customization. To use TerraK as your default, select **Home → Choose default launcher**.
 
@@ -115,17 +123,23 @@ Open **TerraK Studio → Home → Pixel → Apply** to switch to the new design.
 - **Fold → Inner display** controls icon size and both grids. Each display remembers its shortcut positions and widget dimensions. The two displays share shortcuts, folder contents and widget IDs. On wide desktops widgets can share a row or span both columns.
 - Auto uses one workspace when fully open. When a half-open posture or display gap is reported, widgets and apps move to separate panes around the hinge if there is enough space. Swap the panes for left-handed or tabletop use. Without hinge data, windows at least 600 × 440 dp use the inner layout. Dual panes can be selected manually at 480 dp wide.
 
+### One-handed app drawer
+
+[Preview on a narrow phone](docs/one-hand.png)
+
+Swipe up on a tall, narrow screen to open the drawer within thumb reach. Search, layout and close controls sit at the bottom with recent apps above them. Short search results stay next to the input. Tap or drag the handle up to expand the drawer. Tap again to lower it. To always use full height, turn off **TerraK Studio → Layout → One-handed app drawer** and choose **Apply**. Short or wide panes already use the full height.
+
 ### Parallel app animations
 
 [Watch the transition at quarter speed](docs/parallel.webp) · [Settings preview](docs/gestures.png)
 
-The demo shows the launcher layers. The test taps Mail while Music is returning to Home. Android app windows are outside the recording.
+The 2.3.1 demo shows the launcher layers. The test taps Mail while Music is returning to Home. Android app windows are outside the recording.
 
-In 2.3.1 the launcher requests a 120 ms fade for the incoming window without a second zoom or slide. If you interrupt a launch, the return starts at the same size and opacity and fades smoothly.
+In 2.3.2 the tap handler asks Android to launch the app immediately on release. The animation duration no longer affects dispatch. TerraK requests a 90 ms window fade. The device or app may add its own transition.
 
 Go to **TerraK Studio → Gestures → App animations**. Pick From icon, Lift or Dissolve, tap the preview to replay it, then choose **Apply**. The default is From icon at 220 ms. Set a duration between 140 and 320 ms, or halve it by choosing Fast. Return motion has its own switch.
 
-TerraK moves the grid, dock, wallpaper and icon together and starts the Android task while the animation is running. You can tap another icon before the previous one finishes returning to Home. On foldable screens the animation stays in the source pane. TerraK uses the launcher icon without capturing other apps. Android controls the final window transition.
+TerraK moves the grid, dock, wallpaper and icon together. You can tap another icon before the previous one finishes returning to Home. On foldable screens the animation stays in the source pane. TerraK uses the launcher icon without capturing other apps. Android controls the final window transition.
 
 ### Built-in TerraCode
 

@@ -3,6 +3,7 @@ package dev.glade.launcher
 import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import android.window.SplashScreen
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -80,18 +81,18 @@ internal fun launchHandler(model: LauncherViewModel): (AppEntry) -> Unit {
     val view = LocalView.current
     val scene = LocalScene.current
     val style = LocalAppearance.current
-    return launch@{ entry ->
+    return { entry ->
         val tile = scene.consume(entry.id)
         val motion = scene.motion
-        if (motion.outgoing != null) return@launch
         val anchor = if (motion.hosted && view.isAttachedToWindow && style.animateLaunch()) {
             scene.anchors.find(entry.id, tile) ?: tile?.let { LaunchAnchor(it, null) }
         } else null
         val intent = Intent.makeMainActivity(entry.component).addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
         )
-        fun open(animated: Boolean): Boolean {
-            val options = if (animated) {
+        val flight = anchor?.let { Flight(entry.id, it, style, 0f) }
+        motion.launch(entry.id, flight, SystemClock.uptimeMillis()) {
+            val options = if (flight != null) {
                 // The Compose layer owns all geometry. Moving the Android
                 // window again restarts the zoom / slide on top of that layer.
                 ActivityOptions.makeCustomAnimation(
@@ -104,10 +105,8 @@ internal fun launchHandler(model: LauncherViewModel): (AppEntry) -> Unit {
                     }
                 }.toBundle()
             } else null
-            return context.open(intent, options).also { ok -> if (ok) model.launched(entry.id) }
+            context.open(intent, options).also { ok -> if (ok) model.launched(entry.id) }
         }
-        if (anchor == null) open(false)
-        else motion.outgoing = Departure(entry.id, anchor, style, ::open)
     }
 }
 

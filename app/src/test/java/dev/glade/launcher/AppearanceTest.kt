@@ -97,7 +97,7 @@ class AppearanceTest {
             opacity = 101, labelSize = 9).encode().replace("|AUTO|", "|OTHER|")
         assertEquals(original.copy(labelSize = 12), Appearance.decode(invalid))
         assertEquals(Appearance(), Appearance.decode(original.encode().substringBeforeLast('|')))
-        assertEquals(Appearance(), Appearance.decode("8" + original.encode().drop(1)))
+        assertEquals(Appearance(), Appearance.decode("9" + original.encode().drop(1)))
     }
 
     @Test fun visualPresetsRespectPrivacyAndDevicePreferences() {
@@ -201,8 +201,18 @@ class AppearanceTest {
         assertEquals(LaunchEffect.MORPH, migrated.launchEffect)
         assertTrue(migrated.returnMotion)
         assertEquals(220, migrated.launchDuration)
-        assertEquals("7" + old.drop(1) + "|MORPH|true|220", migrated.encode())
+        assertEquals("8" + old.drop(1) + "|MORPH|true|220|true", migrated.encode())
         assertEquals(migrated, Appearance.decode(migrated.encode()))
+    }
+
+    @Test fun upgradingFrom23EnablesReachWhilePreservingChoices() {
+        val style = Appearance(size = 58, header = Header.HIDDEN, launchDuration = 300,
+            drawerList = true, suggestions = false, launchEffect = LaunchEffect.LIFT)
+        val old = "7" + style.encode().drop(1).substringBeforeLast('|')
+        assertEquals(style, Appearance.decode(old))
+        val full = style.copy(reachDrawer = false)
+        assertEquals(full, Appearance.decode(full.encode()))
+        assertFalse(full.withPreset(Appearance()).reachDrawer)
     }
 
     @Test fun appAnimationSettingsPersistEvenWhenMotionIsOff() {
@@ -218,7 +228,7 @@ class AppearanceTest {
     @Test fun badAnimationFieldsRecoverWithoutAffectingOtherSettings() {
         val base = Appearance(launchZoom = false, header = Header.HIDDEN, motion = Motion.FAST,
             transition = Transition.FADE, innerColumns = 6)
-        val prefix = base.encode().removeSuffix("MORPH|true|220")
+        val prefix = "7" + base.encode().drop(1).removeSuffix("MORPH|true|220|true")
         for (bad in listOf("0", "120", "141", "219", "319", "340", "", "invalid")) {
             assertEquals(base.copy(launchEffect = LaunchEffect.DISSOLVE, returnMotion = false),
                 Appearance.decode(prefix + "DISSOLVE|false|" + bad))

@@ -61,13 +61,13 @@ class LaunchMotionTest {
     @Test fun parallelTimelinesDoNotDoubleTheZoomOrResetBetweenTaps() {
         val motion = LaunchMotion()
         motion.returning = Flight("old", LaunchAnchor(icon, null), style, .5f)
-        val outgoing = Departure("new", LaunchAnchor(icon, null), style) { true }
+        val outgoing = Flight("new", LaunchAnchor(icon, null), style, 0f)
         val startingDepth = motion.depth
         motion.outgoing = outgoing
         assertEquals(startingDepth, motion.depth)
         for (frame in 0..100) {
             val t = frame / 100f
-            outgoing.flight.progress = t
+            outgoing.progress = t
             motion.returning!!.progress = .5f * (1f - t)
             assertTrue(motion.depth in .1f..1f)
         }
@@ -76,12 +76,50 @@ class LaunchMotionTest {
         assertEquals(0f, motion.depth)
     }
 
-    @Test fun leavingHomeBeforeDispatchDropsTheUnsentIntent() {
-        val motion = LaunchMotion()
-        motion.outgoing = Departure("app", LaunchAnchor(icon, null), style) { error("Cancelled") }
+    @Test fun intentIsIssuedOnTapOnceEvenBeforeTheFirstFrame() {
+        val scene = MotionScene()
+        val motion = scene.motion
+        val first = Flight("app", LaunchAnchor(icon, null), style, 0f)
+        var calls = 0
+        motion.launch(first.id, first, 123L) { calls++; true }
+        assertEquals(1, calls)
+        assertSame(first, motion.outgoing)
+        assertEquals(0f, first.progress)
+        motion.launch(first.id, first, 123L) { error("duplicate") }
         motion.pause()
+        motion.resume(scene)
+        motion.launch(first.id, first, 123L) { calls++; true }
+        assertEquals(2, calls)
+    }
+
+    @Test fun noAnimationAlsoGuardsDuplicatesWithoutBlockingOtherApps() {
+        val motion = LaunchMotion()
+        var calls = 0
+        motion.launch("a", null, 100L) { calls++; true }
+        motion.launch("a", null, 115L) { error("duplicate") }
+        motion.launch("b", null, 116L) { calls++; true }
+        motion.launch("b", null, 310L) { calls++; true }
+        assertEquals(3, calls)
+    }
+
+    @Test fun failedLaunchReleasesTheNextTap() {
+        val motion = LaunchMotion()
+        motion.launch("gone", Flight("gone", LaunchAnchor(icon, null), style, 0f), 1L) { false }
         assertNull(motion.outgoing)
-        assertNull(motion.returning)
+        var opened = false
+        motion.launch("gone", null, 2L) { opened = true; true }
+        assertTrue(opened)
+    }
+
+    @Test fun stopDoesNotReplayAFullScreenSplashOnReturn() {
+        val motion = LaunchMotion()
+        val first = Flight("app", LaunchAnchor(icon, null), style.copy(returnMotion = true), 1f)
+        motion.launch(first.id, first, 123L) { true }
+        motion.pause()
+        assertEquals(1f, first.progress)
+        motion.stop()
+        assertNull(motion.outgoing)
+        assertTrue(first.progress in 0.01f..0.2f)
     }
 
     @Test fun fastHalvesTheDurationAndOffSkipsIt() {
