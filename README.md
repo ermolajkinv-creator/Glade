@@ -1,6 +1,6 @@
 # Glade
 
-Material You launcher. [Download the Android 1.0 debug APK](https://github.com/ermolajkinv-creator/Glade/releases/download/v1.0.0-debug/Glade-debug.apk) for testing.
+Material You launcher. [Download Glade 1.0 for Android (debug APK)](https://raw.githubusercontent.com/ermolajkinv-creator/Glade/eec6c6fe1b412a3edfd5b8fb4ae3249e61c2dcab/Glade-debug.apk) for testing.
 
 A Kotlin and Jetpack Compose home app for Android 8.0 and newer. Android 12 and newer use the system dynamic color palette. Older devices use light and dark green palettes.
 
