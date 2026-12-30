@@ -26,6 +26,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -203,18 +206,35 @@ internal fun Context.open(intent: Intent) {
     }
 }
 
+// Clamp to the shorter side of the available cell. Using size() alone can
+// stretch square artwork in the dock, small folders, and the settings preview.
+internal fun Modifier.iconTile(dp: Int) = sizeIn(maxWidth = dp.dp, maxHeight = dp.dp).aspectRatio(1f)
+
 @Composable
 internal fun AppIcon(entry: AppEntry, model: LauncherViewModel, description: String?) {
     val style = LocalAppearance.current
     val colors = MaterialTheme.colorScheme
     val ink = if (style.themed) colors.onPrimaryContainer.toArgb() else null
     val paper = if (style.themed) colors.primaryContainer.toArgb() else 0
-    key(entry, ink, paper) {
+    // Three cached resolutions keep the size slider from triggering a redraw at every step.
+    val rasterDp = when {
+        style.size <= 56 -> 56
+        style.size <= DEFAULT_ICON_DP -> DEFAULT_ICON_DP
+        else -> MAX_ICON_DP
+    }
+    key(entry, ink, paper, rasterDp) {
         val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null) {
-            value = model.icon(entry, ink, paper)
+            value = model.icon(entry, ink, paper, rasterDp)
         }
         val icon = bitmap
-        val tile = Modifier.size(style.size.dp).clip(style.iconShape())
+        val tile = Modifier.iconTile(style.size).clip(style.iconShape()).then(
+            if (!style.themed || style.backdrop == Backdrop.SYSTEM) Modifier
+            else Modifier.drawWithCache {
+                val gloss = Brush.verticalGradient(listOf(
+                    Color.White.copy(alpha = .14f), Color.Transparent, Color.Black.copy(alpha = .10f)))
+                onDrawWithContent { drawContent(); drawRect(gloss) }
+            }
+        )
         if (icon == null) Icon(Icons.Default.AccountBox, description, tile)
         else Image(icon, description, tile)
     }

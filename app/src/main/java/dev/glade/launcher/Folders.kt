@@ -87,7 +87,7 @@ internal fun FolderDialog(state: LauncherState, model: LauncherViewModel, cell: 
                         }
                     }
                 }
-                LazyVerticalGrid(columns = GridCells.Adaptive(74.dp),
+                LazyVerticalGrid(columns = GridCells.Adaptive((style.size + 10).coerceAtLeast(74).dp),
                     modifier = Modifier.weight(1f, fill = false).heightIn(max = 410.dp),
                     contentPadding = PaddingValues(vertical = 8.dp)) {
                     items(item.apps, key = { it }) { id ->

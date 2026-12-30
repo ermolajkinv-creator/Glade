@@ -119,6 +119,12 @@ internal fun tintIconPixels(pixels: IntArray, size: Int, ink: Int, paper: Int, u
             pixels[i] = (pixel and 0xff000000.toInt()) or distance
         }
     }
+    // A themed tile has only 256 possible tint weights, even at 92 dp.
+    val ramp = IntArray(256) { weight ->
+        fun mix(shift: Int) = (paper.channel(shift) * (255 - weight) +
+            ink.channel(shift) * weight + 127) / 255
+        (255 shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+    }
     val edge = if (useMask || pixels.none { it ushr 24 < 128 }) 0 else 32
     for (i in pixels.indices) {
         val alpha = pixels[i] ushr 24
@@ -128,8 +134,6 @@ internal fun tintIconPixels(pixels: IntArray, size: Int, ink: Int, paper: Int, u
             val contrast = minOf(peak, pixels[i] and 1023)
             alpha * (edge + (255 - edge) * contrast / peak) / 255
         }
-        fun mix(shift: Int) = (paper.channel(shift) * (255 - weight) +
-            ink.channel(shift) * weight + 127) / 255
-        pixels[i] = (255 shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+        pixels[i] = ramp[weight]
     }
 }

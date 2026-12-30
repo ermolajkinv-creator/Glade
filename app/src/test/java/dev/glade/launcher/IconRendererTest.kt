@@ -12,6 +12,12 @@ class IconRendererTest {
         assertEquals(-1, legacyBackdrop(intArrayOf(0x00ffffff, 0xff122133.toInt())))
     }
 
+    @Test fun everyOpacityMapsToTheCorrectTint() {
+        val art = IntArray(256) { it shl 24 }
+        tintIconPixels(art, 16, 0xff000000.toInt(), -1, useMask = true)
+        for (i in 0..255) assertEquals(0xff000000.toInt() or ((255 - i) * 0x010101), art[i])
+    }
+
     @Test fun monochromeUsesOnlyAlphaAndPreservesSoftEdges() {
         val art = intArrayOf(0x00123456, 0x80000000.toInt(), -1, 0xff000000.toInt())
         tintIconPixels(art, 2, ink, paper, useMask = true)

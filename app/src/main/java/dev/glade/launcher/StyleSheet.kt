@@ -81,6 +81,38 @@ internal fun StyleSheet(state: LauncherState, model: LauncherViewModel, dismiss:
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 10.dp)) {
                     if (!pinPreview) IconPreview(state, model)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Section(R.string.size)
+                        Text(stringResource(R.string.size_value, draft.size), color = colors.primary)
+                    }
+                    Slider(value = draft.size.toFloat(), onValueChange = { edit(draft.copy(size = it.roundToInt())) },
+                        valueRange = 40f..MAX_ICON_DP.toFloat(), steps = (MAX_ICON_DP - 40) / 4 - 1)
+                    Section(R.string.bloom_title)
+                    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (choice in Backdrop.entries) {
+                            val label = when (choice) {
+                                Backdrop.CORAL -> R.string.bloom_coral
+                                Backdrop.IRIS -> R.string.bloom_iris
+                                Backdrop.TIDE -> R.string.bloom_tide
+                                Backdrop.SYSTEM -> R.string.bloom_system
+                            }
+                            val selected = draft.backdrop == choice
+                            FilterChip(selected = selected, onClick = { edit(draft.copy(backdrop = choice)) },
+                                label = { Text(stringResource(label)) },
+                                leadingIcon = {
+                                    if (choice == Backdrop.SYSTEM) Icon(Icons.Default.Home, null, Modifier.size(20.dp))
+                                    else Box(Modifier.size(22.dp).clip(CircleShape)
+                                        .bloomBackdrop(choice, choice.colors()), contentAlignment = Alignment.Center) {
+                                        if (selected) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = Color.Black)
+                                    }
+                                })
+                        }
+                    }
+                    Text(stringResource(R.string.bloom_scope), color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                    Toggle(R.string.bloom_dials, draft.dials) { edit(draft.copy(dials = it)) }
+                    HorizontalDivider()
                     Toggle(R.string.themed, draft.themed) { edit(draft.copy(themed = it)) }
                     Section(R.string.color)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -121,13 +153,6 @@ internal fun StyleSheet(state: LauncherState, model: LauncherViewModel, dismiss:
                             supportingText = { if (invalid) Text(stringResource(R.string.hex_hint)) })
                     }
                     ShapeOptions(draft, ::edit)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Section(R.string.size)
-                        Text(stringResource(R.string.size_value, draft.size), color = colors.primary)
-                    }
-                    Slider(value = draft.size.toFloat(), onValueChange = { edit(draft.copy(size = it.roundToInt())) },
-                        valueRange = 40f..64f, steps = 5)
                     Section(R.string.columns)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (count in listOf(0, 3, 4, 5, 6)) {
@@ -229,14 +254,15 @@ private fun IconPreview(state: LauncherState, model: LauncherViewModel) {
     ) { sample ->
         GladeTheme(sample) {
             val colors = MaterialTheme.colorScheme
-            Row(Modifier.fillMaxWidth()
-                .background(if (sample.dock) colors.surfaceContainerHigh else colors.surface, sample.panelShape())
-                .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(sample.panelShape())
+                .bloomBackdrop(sample.backdrop, sample.backdrop.colors())
+                .padding(5.dp).dockSurface(sample, sample.panelShape())
+                .padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 repeat(SLOT_COUNT) { i ->
-                    Box(Modifier.weight(1f).height(64.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
                         val entry = entries.getOrNull(i)
                         if (entry == null) {
-                            Box(Modifier.size(sample.size.dp).background(colors.primaryContainer, sample.iconShape()),
+                            Box(Modifier.iconTile(sample.size).background(colors.primaryContainer, sample.iconShape()),
                                 contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.Add, null, tint = colors.onPrimaryContainer)
                             }

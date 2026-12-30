@@ -27,6 +27,37 @@ class AppearanceTest {
         }
     }
 
+    @Test fun migrationEnlargesOnlyTheOldDefault() {
+        val old = "2|true|22|TILE|52|4|true|true|COMPACT"
+        val current = Appearance(true, 22, IconShape.TILE, 72, 4, panel = PanelShape.COMPACT)
+        assertEquals(current, Appearance.decode(old))
+        assertEquals(72, Appearance.decode("1|false||CIRCLE|52|0|true|true").size)
+        for (size in listOf(40, 48, 56, 64)) {
+            assertEquals(size, Appearance.decode(old.replace("|52|", "|$size|")).size)
+        }
+    }
+
+    @Test fun wallpaperAndDialsPersistIndependentlyAtEverySize() {
+        for (choice in Backdrop.entries) for (dials in listOf(false, true)) {
+            for (size in 40..92 step 4) {
+                val style = Appearance(size = size, backdrop = choice, dials = dials)
+                assertEquals(style, Appearance.decode(style.encode()))
+            }
+        }
+        assertEquals(Appearance(), Appearance.decode("3|false||SOFT|93|0|true|true|ROUNDED|???|???"))
+    }
+
+    @Test fun largeIconsHaveRoomAndPhoneLayoutsUseFourColumns() {
+        for (screen in listOf(340, 360, 375, 393, 412, 430)) {
+            assertEquals(4, Appearance().grid(screen - 20))
+        }
+        for (size in 40..92 step 4) for (width in 100..1300 step 5) {
+            val count = Appearance(size = size).grid(width)
+            assertTrue(count in 1..10)
+            assertTrue(count * (size + 8) <= width)
+        }
+    }
+
     @Test fun badSettingsRecover() {
         assertEquals(Appearance(), Appearance.decode(null))
         assertEquals(Appearance(), Appearance.decode("1|oops|16777216|other|-1|72|oops|oops"))

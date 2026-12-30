@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,18 +64,21 @@ internal fun Workspace(
             }
         }
     }
+    val bloom = style.backdrop.colors()
+    val tinted = style.backdrop != Backdrop.SYSTEM
     Column(
-        Modifier.fillMaxSize().pointerInput(drag) {
+        Modifier.fillMaxSize().bloomBackdrop(style.backdrop, bloom).pointerInput(drag) {
             var distance = 0f
             detectVerticalDragGestures(onDragStart = { distance = 0f },
                 onDragEnd = { if (!drag.moving && distance < -48.dp.toPx()) latestShow(ALL_APPS) }
             ) { _, delta -> distance += delta }
-        }.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+        }.safeDrawingPadding().padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         BoxWithConstraints(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth()
             .onGloballyPositioned { drag.viewport = it.boundsInRoot() }) {
             val compact = maxHeight < 320.dp
+            val useDials = style.dials && !compact && maxWidth >= 260.dp
             val height = maxHeight
             val widgetOffsets = remember { mutableMapOf<Int, Int>() }
             LaunchedEffect(widgetAdded) {
@@ -85,7 +90,9 @@ internal fun Workspace(
             Column(Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = height)
                 .pointerInput(Unit) { detectTapGestures(onLongPress = { latestStyle() }) },
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                ClockPanel(state, compact, editStyle, pickWidget)
+                if (useDials) {
+                    BloomHeader(state, bloom, editStyle, pickWidget)
+                } else ClockPanel(state, compact, editStyle, pickWidget)
                 state.desktop.widgets.forEachIndexed { index, placed ->
                     key(placed.id) {
                         WidgetPanel(placed, index, state.desktop.widgets.size, widgets, model,
@@ -98,36 +105,80 @@ internal fun Workspace(
                 DesktopGrid(state, model, drag, byId, show, openFolder)
             }
         }
-        Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilledTonalButton(onClick = { show(ALL_APPS) }) {
-                Icon(Icons.Default.KeyboardArrowUp, null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.all_apps), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            FilledTonalIconButton(onClick = { show(ADD_HOME) }) {
-                Icon(Icons.Default.Add, stringResource(R.string.pin))
-            }
-        }
-        Surface(shape = style.panelShape(), color = if (style.dock)
-            scheme.surfaceContainer.copy(alpha = .94f) else Color.Transparent,
-            contentColor = scheme.onSurface) {
-            Row(Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(10.dp)) {
+        Spacer(Modifier.height(6.dp))
+        val dockShape = style.panelShape()
+        val onGlass = tinted && style.dock
+        val dockInk = if (onGlass) Color.White else scheme.onSurface
+        val glass = if (onGlass) Color.White.copy(alpha = .17f) else scheme.surfaceContainerHigh
+        Column(Modifier.widthIn(max = 468.dp).fillMaxWidth().clip(dockShape)
+            .dockSurface(style, dockShape).padding(8.dp)) {
+            Row(Modifier.fillMaxWidth()) {
                 state.slots.forEachIndexed { index, id ->
                     val entry = byId[id]
                     val action = if (entry == null) Modifier.clickable { show(index) }
                         else Modifier.desktopGesture(drag, Held(entry.id),
                             { context.launchApp(entry) }, { show(index) })
-                    Box(Modifier.weight(1f).height(64.dp).then(action),
+                    // Clamp both axes together when four large favorites share a narrow dock.
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp).then(action).padding(horizontal = 3.dp),
                         contentAlignment = Alignment.Center) {
                         if (entry != null) AppIcon(entry, model, entry.label)
-                        else Icon(Icons.Default.Add, stringResource(R.string.pick, index + 1),
-                            Modifier.background(scheme.primaryContainer, style.iconShape()).padding(12.dp),
-                            tint = scheme.onPrimaryContainer)
+                        else Box(Modifier.iconTile(style.size).background(glass, style.iconShape()),
+                            contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Add, stringResource(R.string.pick, index + 1), tint = dockInk)
+                        }
                     }
                 }
             }
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
+                    .background(glass).clickable { show(ALL_APPS) }.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Search, stringResource(R.string.all_apps), tint = dockInk)
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.search), Modifier.weight(1f), color = dockInk,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+                    Icon(Icons.Default.KeyboardArrowUp, null, tint = dockInk)
+                }
+                IconButton(onClick = { show(ADD_HOME) }, modifier = Modifier.background(glass, CircleShape)) {
+                    Icon(Icons.Default.Add, stringResource(R.string.pin), tint = dockInk)
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun BloomHeader(state: LauncherState, colors: BloomColors, editStyle: () -> Unit, pickWidget: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(locale, state.date) {
+        val pattern = DateFormat.getBestDateTimePattern(locale, "EEEMMMd")
+        state.date.format(DateTimeFormatter.ofPattern(pattern, locale))
+    }
+    val wallpaper = LocalAppearance.current.backdrop == Backdrop.SYSTEM
+    val buttons = IconButtonDefaults.filledTonalIconButtonColors(
+        containerColor = colors.light.copy(alpha = .92f), contentColor = colors.ink)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.widthIn(max = 432.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically) {
+            val face = Modifier.weight(1f, fill = false).sizeIn(maxWidth = 154.dp).aspectRatio(1f)
+            BloomClock(face, colors.light, colors.dark, colors.ink)
+            BloomBattery(state.battery, face, colors.light, colors.dark, colors.ink)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalIconButton(onClick = editStyle, colors = buttons) {
+                    Icon(Icons.Default.Settings, stringResource(R.string.style))
+                }
+                FilledTonalIconButton(onClick = pickWidget, colors = buttons) {
+                    Icon(Icons.Default.AddCircle, stringResource(R.string.widget_heading))
+                }
+            }
+        }
+        Text(date, Modifier.padding(top = 5.dp).background(colors.light.copy(alpha = if (wallpaper) .94f else .70f),
+            CircleShape).padding(horizontal = 14.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelLarge, color = colors.ink, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -229,6 +280,11 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
     val style = LocalAppearance.current
     val scheme = MaterialTheme.colorScheme
     val home = state.desktop
+    val tinted = style.backdrop != Backdrop.SYSTEM
+    val labelInk = if (tinted) Color(0xFF1E0F1C) else Color.White
+    val labelStyle = if (tinted) MaterialTheme.typography.labelMedium.copy(
+        fontWeight = FontWeight.Bold, shadow = Shadow(Color.White.copy(alpha = .58f), Offset(0f, 1f), 4f)
+    ) else MaterialTheme.typography.labelMedium
     val context = LocalContext.current
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -237,7 +293,7 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
             if (drag.moving && home.cells.isNotEmpty()) 1 else 0)
             .coerceAtMost(ceil(MAX_CELLS / columns.toDouble()).toInt())
         val rowHeight = with(density) {
-            (style.size.dp + if (style.labels) 44.dp else 24.dp).roundToPx()
+            (style.size.dp + if (style.labels) 34.dp else 16.dp).roundToPx()
         }
         val step = constraints.maxWidth.toFloat() / columns
         val tileWidth = maxWidth / columns
@@ -248,18 +304,21 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
             drag.grid = DropGrid(it.positionInRoot(), it.size.width, rowHeight, columns, rows)
         }) {
             if (home.cells.isEmpty() && !drag.moving && home.widgets.isEmpty()) {
+                val swatch = style.backdrop.colors()
+                val paper = if (tinted) swatch.light else scheme.surfaceContainer
+                val ink = if (tinted) swatch.ink else scheme.onSurface
                 Surface(onClick = { show(ADD_HOME) },
                     modifier = Modifier.align(Alignment.TopStart).padding(top = 4.dp),
-                    color = scheme.surfaceContainer.copy(alpha = .92f),
+                    color = paper.copy(alpha = .94f), contentColor = ink,
                     shape = style.panelShape()) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Add, null, tint = scheme.primary)
+                        Icon(Icons.Default.Add, null, tint = ink)
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(stringResource(R.string.add_apps), style = MaterialTheme.typography.titleSmall)
                             Text(stringResource(R.string.drag_tip), style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant)
+                                color = ink.copy(alpha = .88f))
                         }
                     }
                 }
@@ -301,10 +360,10 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
                         if (style.labels) {
                             Spacer(Modifier.height(4.dp))
                             Text(title, Modifier.padding(horizontal = 1.dp)
-                                .background(Color.Black.copy(alpha = .54f), CircleShape)
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                                color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.labelMedium)
+                                .then(if (tinted) Modifier else Modifier.background(
+                                    Color.Black.copy(alpha = .54f), CircleShape).padding(horizontal = 6.dp, vertical = 2.dp)),
+                                color = labelInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = labelStyle)
                         }
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

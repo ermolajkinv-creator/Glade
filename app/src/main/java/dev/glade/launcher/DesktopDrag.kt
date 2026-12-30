@@ -109,10 +109,11 @@ internal fun DragPreview(drag: DesktopDrag, state: LauncherState, model: Launche
     val scale = remember { Animatable(.84f) }
     LaunchedEffect(held) { scale.animateTo(1.12f, spring(.65f, 600f)) }
     val appearance = LocalAppearance.current
+    val edge = (appearance.size + 12).dp
     Box(Modifier.offset {
-        IntOffset(drag.point.x.roundToInt() - 36.dp.roundToPx(),
-            drag.point.y.roundToInt() - 88.dp.roundToPx())
-    }.size(72.dp).graphicsLayer {
+        IntOffset(drag.point.x.roundToInt() - edge.roundToPx() / 2,
+            (drag.point.y.roundToInt() - (edge + 16.dp).roundToPx()).coerceAtLeast(0))
+    }.size(edge).graphicsLayer {
         scaleX = scale.value
         scaleY = scale.value
         shadowElevation = 12.dp.toPx()

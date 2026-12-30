@@ -192,8 +192,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    internal suspend fun icon(entry: AppEntry, ink: Int?, paper: Int): ImageBitmap? {
-        val size = (64 * app.resources.displayMetrics.density).toInt().coerceIn(1, 192)
+    internal suspend fun icon(entry: AppEntry, ink: Int?, paper: Int, rasterDp: Int): ImageBitmap? {
+        val size = (rasterDp * app.resources.displayMetrics.density).toInt().coerceIn(1, 288)
         val key = IconKey(entry, size, ink, if (ink == null) 0 else paper)
         icons.get(key)?.let { return it }
         return withContext(renderer) {
