@@ -1,0 +1,156 @@
+package dev.glade.launcher
+
+import android.app.Application
+import android.content.*
+import android.content.pm.ResolveInfo
+import android.graphics.Bitmap
+import android.os.BatteryManager
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import java.text.Collator
+import java.time.LocalDate
+
+const val SLOT_COUNT = 4
+
+class AppEntry(val component: ComponentName, val label: String, val info: ResolveInfo) {
+    val id = component.flattenToString()
+}
+
+data class LauncherState(
+    val apps: List<AppEntry> = emptyList(),
+    val slots: List<String?> = List(SLOT_COUNT) { null },
+    val date: LocalDate = LocalDate.now(),
+    val battery: Float? = null,
+    val loading: Boolean = true,
+    val failed: Boolean = false
+)
+
+internal fun List<String?>.assign(slot: Int, id: String?) =
+    mapIndexed { index, old ->
+        when {
+            index == slot -> id
+            old == id -> null
+            else -> old
+        }
+    }
+
+internal fun <T> List<T>.matching(query: String, label: (T) -> String): List<T> {
+    val term = query.trim()
+    return if (term.isEmpty()) this else filter { label(it).contains(term, ignoreCase = true) }
+}
+
+class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
+    private val mutable = MutableStateFlow(LauncherState())
+    val state = mutable.asStateFlow()
+    private val prefs by lazy { app.getSharedPreferences("dock", Context.MODE_PRIVATE) }
+    private val icons = LruCache<AppEntry, ImageBitmap>(96)
+    private var scan: Job? = null
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val storage = Dispatchers.IO.limitedParallelism(1)
+
+    private val events = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 0)
+                    if (scale > 0 && level in 0..scale)
+                        mutable.update { it.copy(battery = level.toFloat() / scale) }
+                }
+                Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED -> mutable.update { it.copy(date = LocalDate.now()) }
+                else -> refresh()
+            }
+        }
+    }
+
+    init {
+        viewModelScope.launch(storage) {
+            val slots = List(SLOT_COUNT) { prefs.getString("slot$it", null) }
+            mutable.update { it.copy(slots = slots) }
+        }
+        register(IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_LOCALE_CHANGED)
+            addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_AVAILABLE)
+            addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_UNAVAILABLE)
+        })
+        register(IntentFilter().apply {
+            addDataScheme("package")
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+        })
+        refresh()
+    }
+
+    private fun register(filter: IntentFilter) {
+        ContextCompat.registerReceiver(app, events, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    override fun onCleared() {
+        app.unregisterReceiver(events)
+        super.onCleared()
+    }
+
+    fun refresh() {
+        scan?.cancel()
+        scan = viewModelScope.launch {
+            mutable.update { it.copy(loading = true, failed = false) }
+            try {
+                val apps = withContext(Dispatchers.IO) {
+                    val pm = app.packageManager
+                    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    val collator = Collator.getInstance()
+                    @Suppress("DEPRECATION")
+                    pm.queryIntentActivities(intent, 0).mapNotNull { item ->
+                        ensureActive()
+                        val activity = item.activityInfo
+                        if (!activity.exported || activity.packageName == app.packageName) return@mapNotNull null
+                        val label = try {
+                            item.loadLabel(pm).toString().trim().ifBlank { activity.packageName }
+                        } catch (_: RuntimeException) { activity.packageName }
+                        AppEntry(ComponentName(activity.packageName, activity.name), label, item)
+                    }.distinctBy { it.id }.sortedWith(compareBy(collator) { it.label })
+                }
+                mutable.update { it.copy(apps = apps, loading = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: RuntimeException) {
+                mutable.update { it.copy(loading = false, failed = true) }
+            }
+        }
+    }
+
+    fun setFavorite(slot: Int, entry: AppEntry?) {
+        viewModelScope.launch(storage) {
+            val slots = mutable.value.slots.assign(slot, entry?.id)
+            prefs.edit {
+                slots.forEachIndexed { index, id -> putString("slot$index", id) }
+            }
+            mutable.update { it.copy(slots = slots) }
+        }
+    }
+
+    suspend fun icon(entry: AppEntry): ImageBitmap? = icons.get(entry) ?: withContext(Dispatchers.IO) {
+        val size = (56 * app.resources.displayMetrics.density).toInt().coerceIn(1, 192)
+        try {
+            entry.info.loadIcon(app.packageManager)
+                .toBitmap(size, size, Bitmap.Config.ARGB_8888)
+                .asImageBitmap().also { icons.put(entry, it) }
+        } catch (_: RuntimeException) {
+            null // A package can disappear while a grid item is loading.
+        }
+    }
+}
