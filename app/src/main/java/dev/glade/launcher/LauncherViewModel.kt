@@ -3,14 +3,12 @@ package dev.glade.launcher
 import android.app.Application
 import android.content.*
 import android.content.pm.ResolveInfo
-import android.graphics.Bitmap
 import android.os.BatteryManager
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
@@ -24,7 +22,8 @@ class AppEntry(val component: ComponentName, val label: String, val info: Resolv
     val id = component.flattenToString()
 }
 
-data class LauncherState(
+internal data class LauncherState(
+    val appearance: Appearance = Appearance(),
     val apps: List<AppEntry> = emptyList(),
     val slots: List<String?> = List(SLOT_COUNT) { null },
     val date: LocalDate = LocalDate.now(),
@@ -49,9 +48,14 @@ internal fun <T> List<T>.matching(query: String, label: (T) -> String): List<T> 
 
 class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private val mutable = MutableStateFlow(LauncherState())
-    val state = mutable.asStateFlow()
+    internal val state = mutable.asStateFlow()
     private val prefs by lazy { app.getSharedPreferences("dock", Context.MODE_PRIVATE) }
-    private val icons = LruCache<AppEntry, ImageBitmap>(96)
+    private data class IconKey(val entry: AppEntry, val pixels: Int, val ink: Int?, val paper: Int)
+    private val icons = object : LruCache<IconKey, ImageBitmap>(12 * 1024 * 1024) {
+        override fun sizeOf(key: IconKey, value: ImageBitmap) = value.width * value.height * 4
+    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val renderer = Dispatchers.Default.limitedParallelism(2)
     private var scan: Job? = null
     @OptIn(ExperimentalCoroutinesApi::class)
     private val storage = Dispatchers.IO.limitedParallelism(1)
@@ -75,7 +79,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch(storage) {
             val slots = List(SLOT_COUNT) { prefs.getString("slot$it", null) }
-            mutable.update { it.copy(slots = slots) }
+            val appearance = Appearance.decode(prefs.getString("appearance", null))
+            mutable.update { it.copy(slots = slots, appearance = appearance) }
         }
         register(IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
@@ -143,14 +148,26 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    suspend fun icon(entry: AppEntry): ImageBitmap? = icons.get(entry) ?: withContext(Dispatchers.IO) {
-        val size = (56 * app.resources.displayMetrics.density).toInt().coerceIn(1, 192)
-        try {
-            entry.info.loadIcon(app.packageManager)
-                .toBitmap(size, size, Bitmap.Config.ARGB_8888)
-                .asImageBitmap().also { icons.put(entry, it) }
-        } catch (_: RuntimeException) {
-            null // A package can disappear while a grid item is loading.
+    internal fun applyAppearance(appearance: Appearance) {
+        viewModelScope.launch(storage) {
+            prefs.edit { putString("appearance", appearance.encode()) }
+            mutable.update { it.copy(appearance = appearance) }
+        }
+    }
+
+    internal suspend fun icon(entry: AppEntry, ink: Int?, paper: Int): ImageBitmap? {
+        val size = (64 * app.resources.displayMetrics.density).toInt().coerceIn(1, 192)
+        val key = IconKey(entry, size, ink, if (ink == null) 0 else paper)
+        icons.get(key)?.let { return it }
+        return withContext(renderer) {
+            try {
+                icons.get(key) ?: renderIcon(entry.info.loadIcon(app.packageManager), size, ink, paper)
+                    .asImageBitmap().also { icons.put(key, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: RuntimeException) {
+                null // The package may disappear while an icon is loading.
+            }
         }
     }
 }

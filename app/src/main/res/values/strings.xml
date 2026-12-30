@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Glade</string>
+    <string name="app_name" translatable="false">Glade Home</string>
     <string name="battery">Battery %1$s</string>
     <string name="all_apps">All apps</string>
     <string name="search">Search apps</string>
@@ -7,9 +7,32 @@
     <string name="pick">Choose favorite %1$d</string>
     <string name="edit">Change favorite</string>
     <string name="remove">Remove from dock</string>
-    <string name="info">App Info</string>
+    <string name="info">App info</string>
     <string name="uninstall">Uninstall</string>
     <string name="empty">No matching apps</string>
     <string name="failed">Couldn’t open this action</string>
     <string name="retry">Couldn’t load apps. Tap to retry</string>
+    <string name="style">Home style</string>
+    <string name="preview">Preview</string>
+    <string name="reset">Reset</string>
+    <string name="apply">Apply</string>
+    <string name="close">Cancel</string>
+    <string name="themed">Themed icons</string>
+    <string name="follow">System colors</string>
+    <string name="custom">Custom color</string>
+    <string name="hex_hint">Enter a six-digit color, e.g. #246859</string>
+    <string name="color">Accent color</string>
+    <string name="swatch">Color #%1$s</string>
+    <string name="shape">Icon shape</string>
+    <string name="circle">Circle</string>
+    <string name="soft">Rounded</string>
+    <string name="tile">Tile</string>
+    <string name="size">Icon size</string>
+    <string name="size_value">%1$d dp</string>
+    <string name="columns">Apps per row</string>
+    <string name="auto">Auto</string>
+    <string name="columns_note">Glade fits fewer icons on narrow screens if needed.</string>
+    <string name="labels">App names</string>
+    <string name="dock">Dock background</string>
+    <string name="default_home">Choose default launcher</string>
 </resources>

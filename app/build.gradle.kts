@@ -12,8 +12,12 @@ android {
         applicationId = "dev.glade.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1.0"
+    }
+    buildTypes {
+        // Keep the installed 1.0 debug launcher and its dock intact.
+        release { applicationIdSuffix = ".home" }
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -21,6 +25,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.05.01"))
     implementation("androidx.compose.material3:material3")
