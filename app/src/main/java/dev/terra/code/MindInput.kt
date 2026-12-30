@@ -32,7 +32,7 @@ import com.localmind.chat.ChatMode
 @Composable
 internal fun InputLine(text: String, change: (String) -> Unit, busy: Boolean, compact: Boolean, space: Space,
                        bot: LittleTerra?, submit: () -> Unit, stop: () -> Unit, hint: String,
-                       isSearch: Boolean, search: () -> Unit, shortcuts: () -> Unit, rules: () -> Unit,
+                       isSearch: Boolean, automatic: Boolean, search: () -> Unit, shortcuts: () -> Unit, rules: () -> Unit,
                        ruleTitle: String?, mode: ChatMode?, suggestions: List<ChatMode>, exitMode: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val ctx = LocalContext.current
@@ -93,7 +93,17 @@ internal fun InputLine(text: String, change: (String) -> Unit, busy: Boolean, co
                     style = MaterialTheme.typography.labelMedium, fontSize = 12.sp)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (compact) Field(Modifier.weight(1f)) else {
+                val active = isSearch || automatic
+                val searchName = stringResource(if (automatic && !isSearch) R.string.web_auto else R.string.lm_search)
+                if (compact) {
+                    IconButton(search, Modifier.size(40.dp).semantics {
+                        contentDescription = searchName
+                        selected = active
+                    }, enabled = !busy) {
+                        GlyphIcon(Glyph.Globe, 18, if (active) c.primary else c.onSurfaceVariant)
+                    }
+                    Field(Modifier.weight(1f))
+                } else {
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                         val pick = stringResource(R.string.lm_quick)
                         val note = stringResource(R.string.rule_library)
@@ -103,15 +113,13 @@ internal fun InputLine(text: String, change: (String) -> Unit, busy: Boolean, co
                         IconButton(rules, Modifier.size(42.dp).semantics { contentDescription = note }, enabled = !busy) {
                             GlyphIcon(Glyph.Note, 18)
                         }
-                        if (space == Space.CHAT) {
-                            Row(Modifier.clip(CircleShape).background(if (isSearch) c.primary else c.surfaceContainerLowest)
-                                .semantics { selected = isSearch }.clickable(enabled = !busy, onClick = search)
-                                .padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                val ink = if (isSearch) c.onPrimary else c.onSurfaceVariant
-                                GlyphIcon(Glyph.Globe, 15, ink)
-                                Text(stringResource(R.string.lm_search), Modifier.padding(start = 6.dp),
-                                    style = MaterialTheme.typography.labelLarge, color = ink)
-                            }
+                        Row(Modifier.clip(CircleShape).background(if (active) c.primary else c.surfaceContainerLowest)
+                            .semantics { selected = active }.clickable(enabled = !busy, onClick = search)
+                            .padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val ink = if (active) c.onPrimary else c.onSurfaceVariant
+                            GlyphIcon(Glyph.Globe, 15, ink)
+                            Text(searchName, Modifier.padding(start = 6.dp),
+                                style = MaterialTheme.typography.labelLarge, color = ink)
                         }
                     }
                     val label = stringResource(R.string.ai_talk)

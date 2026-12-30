@@ -91,6 +91,40 @@ class TerraUiTest {
         button(R.string.lm_search).assertIsNotSelected()
     }
 
+    @Test fun automaticSearchSurvivesRestartAndNewChatsUntilTurnedOff() {
+        tap(R.string.lm_search)
+        tap(R.string.web_auto_enable)
+        button(R.string.web_auto).assertIsSelected()
+        restart()
+        button(R.string.web_auto).assertIsSelected()
+        tap(ui.onNodeWithContentDescription(title(R.string.ai_new)))
+        button(R.string.web_auto).assertIsSelected()
+        tap(R.string.web_auto)
+        tap(R.string.chat_cancel)
+        button(R.string.web_auto).assertIsSelected()
+        tap(R.string.web_auto)
+        tap(R.string.web_off)
+        button(R.string.lm_search).assertIsNotSelected()
+        restart()
+        button(R.string.lm_search).assertIsNotSelected()
+    }
+
+    @Test fun automaticSearchPreferencesAreIndependentForChatAndCode() {
+        tap(R.string.lm_search)
+        tap(R.string.web_auto_enable)
+        navigate(title(R.string.lm_code))
+        button(R.string.lm_search).assertIsNotSelected()
+        tap(R.string.lm_search)
+        tap(R.string.web_auto_enable)
+        button(R.string.web_auto).assertIsSelected()
+        navigate(title(R.string.lm_dialog))
+        tap(R.string.web_auto)
+        tap(R.string.web_off)
+        button(R.string.lm_search).assertIsNotSelected()
+        navigate(title(R.string.lm_code))
+        button(R.string.web_auto).assertIsSelected()
+    }
+
     @Test fun slashAndRuleStayOnOneThread() {
         write("/study")
         tap(R.string.chat_send)

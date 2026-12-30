@@ -68,6 +68,7 @@ class OverlayService : Service() {
     private var expanded = false
     private var talking = false
     private var sentence = ""
+    private var sources: List<WebHit> = emptyList()
     private var draft = ""
     private var info = ""
     private var startX = .86f
@@ -250,11 +251,12 @@ class OverlayService : Service() {
             bar.addView(button("×", R.string.lt_stop) { stopSelf() }, dp(44), dp(48))
             root.addView(bar, -1, -2)
             val replyText = TextView(this).apply {
-                text = if (reply == null) sentence else getString(R.string.chat_generating)
+                text = if (reply == null) linkedAnswer() else getString(R.string.chat_generating)
                 textSize = 16f
                 setTextColor(ink)
                 maxHeight = min(dp(178), h / 5)
-                movementMethod = android.text.method.ScrollingMovementMethod.getInstance()
+                setLinkTextColor(mint)
+                movementMethod = android.text.method.LinkMovementMethod.getInstance()
                 isVerticalScrollBarEnabled = true
                 setPadding(dp(6), dp(6), dp(6), dp(10))
             }
@@ -390,11 +392,34 @@ class OverlayService : Service() {
         }
     }
 
+    // Display verified result links separately so the voice never reads URLs.
+    private fun linkedAnswer(): CharSequence {
+        if (sources.isEmpty()) return sentence
+        val body = android.text.SpannableStringBuilder(sentence)
+        sources.forEachIndexed { index, hit ->
+            val url = safeResultUrl(hit.url) ?: return@forEachIndexed
+            val uri = android.net.Uri.parse(url)
+            body.append("\n\n")
+            val start = body.length
+            body.append("[${index + 1}] ${uri.host} · ${hit.title}")
+            body.setSpan(object : android.text.style.ClickableSpan() {
+                override fun onClick(widget: View) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: RuntimeException) { showInfo(R.string.lm_web_error) }
+                }
+            }, start, body.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (hit.snippet.isNotBlank()) body.append("\n").append(hit.snippet)
+        }
+        return body
+    }
+
     /** Also invoked for an answer sent from the normal LittleTerras tab. */
-    internal fun receive(botId: String, text: String) {
+    internal fun receive(botId: String, text: String, hits: List<WebHit> = emptyList()) {
         if (profile?.id != botId || !job.isActive) return
         sentence = text
-        answer?.text = text
+        sources = hits
+        answer?.text = linkedAnswer()
         answer?.scrollTo(0, 0)
         info = ""
         status?.visibility = View.GONE
@@ -424,36 +449,45 @@ class OverlayService : Service() {
                 val nano = choice in setOf(BackendChoice.NANO, BackendChoice.PREVIEW) &&
                     withTimeoutOrNull(6000L) { checkNano(preview = preview) } == NanoStatus.READY
                 val custom = chatRule("${Space.BOTS.owner(bot)}/${current.id}")?.prompt
-                val rule = instructions(Space.BOTS, bot, null, resources.configuration.locales[0].language == "ru", custom)
-                val previous = current.messages.contextWindow(question, custom?.length ?: 0)
-                val text = when {
-                    nano -> askNano(rule, previous, question, preview)
-                    choice == BackendChoice.LITE || (!hasFile && lite) -> generateGguf(applicationContext,
-                        liteModel(), prefs.getBoolean(LITE_GPU_PREF, true), rule, previous, question) { answer?.text = it }
-                    hasFile -> generateGguf(applicationContext, terraModel(), prefs.getBoolean("gpu", true),
-                        rule, previous, question) { answer?.text = it }
-                    else -> return@launch showInfo(R.string.lt_model_first)
+                val ru = resources.configuration.locales[0].language == "ru"
+                val rule = instructions(Space.BOTS, bot, null, ru, custom)
+                if (!nano && !lite && !hasFile) return@launch showInfo(R.string.lt_model_first)
+                val mode = prefs.webMode(Space.BOTS.owner(bot))
+                val usingLite = !nano && (choice == BackendChoice.LITE || (!hasFile && lite))
+                val result = answerWithSearch(question, mode, ru, getString(R.string.lm_web_final),
+                    liteModelName = if (usingLite) liteName() else "",
+                    progress = { step, value -> answer?.text = value.ifBlank { getString(step.label) } }
+                ) { prompt, extra, emit ->
+                    val previous = current.messages.contextWindow(prompt, (custom?.length ?: 0) + extra.length)
+                    when {
+                        nano -> askNano(rule + extra, previous, prompt, preview)
+                        usingLite -> generateGguf(applicationContext,
+                            liteModel(), prefs.getBoolean(LITE_GPU_PREF, true), rule + extra, previous, prompt, emit)
+                        else -> generateGguf(applicationContext, terraModel(), prefs.getBoolean("gpu", true),
+                            rule + extra, previous, prompt, emit)
+                    }
                 }
                 ensureActive()
-                check(text.isNotBlank())
+                if (result.notice != 0) return@launch showInfo(result.notice)
+                check(result.text.isNotBlank())
                 // A request may outlive a thread switch or explicit deletion.
                 val latest = store.peek(current.id)
                 if (store.currentId() != current.id || (latest == null && current.messages.isNotEmpty()) ||
                     readBots(prefs.getString("bots", null)).none { it == bot }) {
                     return@launch showInfo(R.string.lt_changed)
                 }
-                store.save((latest ?: current).answered(question, text, false))
+                store.save((latest ?: current).answered(question, result.text, false, result.hits))
                 OverlayLink.revision.value++
                 draft = ""
                 input?.setText("")
-                receive(bot.id, text)
+                receive(bot.id, result.text, result.hits)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { showInfo(R.string.chat_failed) }
             catch (_: LinkageError) { showInfo(R.string.chat_failed) }
             finally {
                 OverlayLink.generating = false
                 reply = null
-                answer?.text = sentence
+                answer?.text = linkedAnswer()
                 controls()
             }
         }
@@ -476,6 +510,7 @@ class OverlayService : Service() {
         removeSurface()
         draft = ""
         sentence = ""
+        sources = emptyList()
         info = ""
         profile = null
         pack = null

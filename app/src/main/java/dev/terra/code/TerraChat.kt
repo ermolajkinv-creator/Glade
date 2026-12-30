@@ -109,7 +109,9 @@ internal fun TerraChat(modifier: Modifier) {
     val threadRule = currentRule(draftKey)
     var search by remember(draftKey) { mutableStateOf(false) }
     var consent by remember(draftKey) { mutableStateOf(false) }
-    var searching by remember { mutableStateOf(false) }
+    var webMode by remember(owner) { mutableStateOf(prefs.webMode(owner)) }
+    var approval by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
+    var webStep by remember { mutableStateOf(WebStep.LOCAL) }
     var webError by remember(draftKey) { mutableIntStateOf(0) }
     var pending by remember { mutableStateOf("") }
     var partial by remember { mutableStateOf("") }
@@ -186,7 +188,7 @@ internal fun TerraChat(modifier: Modifier) {
             history = false
         }
     }
-    fun send(input: String = text, replace: Boolean = false) {
+    fun send(input: String = text, replace: Boolean = false, fromEditor: Boolean = false) {
         val question = input.trim()
         if (question.isEmpty() || busy) return
         if (question.length > 2048) {
@@ -204,7 +206,7 @@ internal fun TerraChat(modifier: Modifier) {
         }
         focus.clearFocus()
         if (!replace) text = input
-        if (search && !replace && question.length > WEB_QUERY_LIMIT) {
+        if (search && !replace && !fromEditor && question.length > WEB_QUERY_LIMIT) {
             webError = R.string.lm_web_limit
             return
         }
@@ -215,8 +217,13 @@ internal fun TerraChat(modifier: Modifier) {
         if (OverlayLink.generating) return context.notifyUser(R.string.lt_wait)
         val snapshot = if (space == Space.BOTS) storage.peek(chat.id) ?: chat else chat
         val instruction = instructions(space, bot, mode?.instruction, ru, threadRule?.prompt)
-        val online = search && !replace && space == Space.CHAT
-        if (online) search = false
+        // Old messages and the editor's generated file context are never search queries.
+        val requestMode = when {
+            replace || fromEditor -> WebMode.OFF
+            search -> WebMode.ONCE
+            else -> webMode
+        }
+        if (requestMode == WebMode.ONCE) search = false
         webError = 0
         val engine = using
         val customSize = threadRule?.prompt?.length ?: 0
@@ -226,29 +233,34 @@ internal fun TerraChat(modifier: Modifier) {
         OverlayLink.generating = true
         worker = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                val hits = if (online) {
-                    searching = true
-                    val results = try { webLookup(question, ru) }
-                    catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { webError = R.string.lm_network; return@launch }
-                    finally { searching = false }
-                    if (results.isEmpty()) { webError = R.string.lm_nohits; return@launch }
-                    results
-                } else emptyList()
-                val query = if (hits.isEmpty()) question else sourceQuestion(
-                    question, hits, context.getString(R.string.lm_web_final))
-                val previous = (if (replace) snapshot.messages.dropLast(1) else snapshot.messages)
-                    .contextWindow(query, customSize)
-                val answer = when (engine) {
-                    BackendChoice.LITE, BackendChoice.GGUF -> generateGguf(context,
-                        if (engine == BackendChoice.LITE) context.liteModel() else context.terraModel(),
-                        if (engine == BackendChoice.LITE) liteGpu else gpu, instruction, previous, query) { partial = it }
-                    else -> askNano(instruction, previous, query, engine == BackendChoice.PREVIEW)
+                val historyTurns = if (replace) snapshot.messages.dropLast(1) else snapshot.messages
+                val result = answerWithSearch(question, requestMode, ru, context.getString(R.string.lm_web_final),
+                    liteModelName = if (engine == BackendChoice.LITE) liteName else "",
+                    approve = {
+                        val choice = CompletableDeferred<Boolean>()
+                        approval = choice
+                        try { choice.await() } finally { approval = null }
+                    },
+                    progress = { step, value -> webStep = step; partial = value }
+                ) { prompt, extra, emit ->
+                    val previous = historyTurns.contextWindow(prompt, customSize + extra.length)
+                    when (engine) {
+                        BackendChoice.LITE, BackendChoice.GGUF -> generateGguf(context,
+                            if (engine == BackendChoice.LITE) context.liteModel() else context.terraModel(),
+                            if (engine == BackendChoice.LITE) liteGpu else gpu,
+                            instruction + extra, previous, prompt, emit)
+                        else -> askNano(instruction + extra, previous, prompt, engine == BackendChoice.PREVIEW)
+                    }
                 }
                 ensureActive()
-                check(answer.isNotBlank())
-                persist(snapshot.answered(question, answer, replace, hits))
-                if (space == Space.BOTS && bot != null) OverlayLink.service.get()?.receive(bot.id, answer)
+                if (result.notice != 0) {
+                    webError = result.notice
+                    return@launch
+                }
+                check(result.text.isNotBlank())
+                persist(snapshot.answered(question, result.text, replace, result.hits))
+                if (space == Space.BOTS && bot != null)
+                    OverlayLink.service.get()?.receive(bot.id, result.text, result.hits)
                 if (!replace) text = ""
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { failed = true }
@@ -256,6 +268,7 @@ internal fun TerraChat(modifier: Modifier) {
             finally {
                 OverlayLink.generating = false
                 worker = null
+                webStep = WebStep.LOCAL
                 pending = ""
                 partial = ""
             }
@@ -289,6 +302,7 @@ internal fun TerraChat(modifier: Modifier) {
             if (space == Space.BOTS && bot?.id == key) text = ""
             if (onScreen == key) OverlayLink.stop(context)
             owned.erase()
+            prefs.edit().remove(webPreference(Space.BOTS.owner(it))).apply()
             scope.launch(Dispatchers.IO) { deleteSpritePack(context.applicationContext, key) }
         }
         bots = bots.filterNot { it.id == key }
@@ -319,7 +333,7 @@ internal fun TerraChat(modifier: Modifier) {
     }, { question ->
         editCode = false
         proposal = null
-        send(question)
+        send(question, fromEditor = true)
     }, { editCode = false; proposal = null })
     if (chooseStyle) StyleDialog(presets, rules.saved, id, ru, {
         selectMode(it)
@@ -351,10 +365,19 @@ internal fun TerraChat(modifier: Modifier) {
             dismissButton = { TextButton(onClick = { presetDialog = false }) { Text(stringResource(R.string.chat_cancel)) } })
     }
     if (ruleDialog) RulesDialog(draftKey) { ruleDialog = false }
-    if (consent) AlertDialog(onDismissRequest = { consent = false },
-        title = { Text(stringResource(R.string.lm_web_consent)) }, text = { Text(stringResource(R.string.lm_web_notice)) },
-        confirmButton = { TextButton({ consent = false; search = true }) { Text(stringResource(R.string.lm_web_enable)) } },
-        dismissButton = { TextButton({ consent = false }) { Text(stringResource(R.string.chat_cancel)) } })
+    if (consent || approval != null) WebChoice(space, webMode, pending.takeIf { approval != null }) { value ->
+        consent = false
+        if (value == WebMode.AUTO || value == WebMode.OFF) {
+            webMode = value
+            prefs.edit().putBoolean(webPreference(owner), value == WebMode.AUTO).apply()
+            webError = 0
+        }
+        val waiting = approval
+        if (waiting != null) {
+            approval = null
+            waiting.complete(value == WebMode.AUTO || value == WebMode.ONCE)
+        } else if (value == WebMode.ONCE) search = true
+    }
     template?.let { current ->
         PromptPicker(ru, current, { template = null }, if (space == Space.CHAT) {
             { template = null; chooseStyle = true }
@@ -554,8 +577,8 @@ internal fun TerraChat(modifier: Modifier) {
                                 if (busy) item {
                                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Message(pending, mine = true)
-                                        Message(partial.ifBlank { stringResource(if (searching) R.string.lm_searching
-                                            else R.string.chat_generating) }, mine = false, persona = persona)
+                                        Message(partial.ifBlank { stringResource(webStep.label) },
+                                            mine = false, persona = persona)
                                         LinearProgressIndicator(Modifier.fillMaxWidth())
                                     }
                                 }
@@ -587,7 +610,8 @@ internal fun TerraChat(modifier: Modifier) {
                         }
                         InputLine(text, { text = it; failed = false; webError = 0 }, busy, compact, space, persona,
                             submit = { send() }, stop = { worker?.cancel() }, hint = stringResource(contextHint),
-                            isSearch = search, search = { if (search) search = false else consent = true },
+                            isSearch = search, automatic = webMode == WebMode.AUTO,
+                            search = { focus.clearFocus(); if (search) search = false else consent = true },
                             shortcuts = { focus.clearFocus(); quick = true },
                             rules = { focus.clearFocus(); ruleDialog = true },
                             ruleTitle = threadRule?.title, mode = mode, suggestions = presets,
@@ -611,15 +635,6 @@ internal fun TerraChat(modifier: Modifier) {
     }
 }
 
-internal fun sourceQuestion(question: String, hits: List<WebHit>, instruction: String): String = buildString {
-    appendLine(instruction.take(190))
-    hits.take(3).forEachIndexed { i, h ->
-        appendLine("[${i + 1}] ${h.title.take(100)} — ${h.snippet.take(300)}")
-    }
-    appendLine("-----")
-    append(question.take(WEB_QUERY_LIMIT))
-}
-
 @Composable
 private fun SourceLinks(hits: List<WebHit>) {
     val context = LocalContext.current
@@ -634,6 +649,10 @@ private fun SourceLinks(hits: List<WebHit>) {
         }) {
             Text("[${index + 1}] ${uri.host} · ${hit.title}", maxLines = 2,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+        }
+        if (hit.snippet.isNotBlank()) {
+            Text(hit.snippet, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

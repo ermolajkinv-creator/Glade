@@ -1,10 +1,10 @@
 # TerraCode
 
-[Скачать для Android · Download APK](https://github.com/ermolajkinv-creator/Glade/releases/tag/terracode-v1.4.0) · [English](#english) · [GPL-3.0-only](LICENSE)
+[Скачать для Android · Download APK](https://github.com/ermolajkinv-creator/Glade/releases/tag/terracode-v1.5.0) · [English](#english) · [GPL-3.0-only](LICENSE)
 
 Личный помощник для Android 8+. Устанавливается рядом с TerraK и TerraOne, открывается своей иконкой и оставляет рабочий стол без изменений. Приложение хранит переписки, настройки и модель в собственном каталоге. Данные из лаунчера автоматически не переносятся.
 
-## TerraCode 1.4.0
+## TerraCode 1.5.0
 
 <img src="docs/fold.png" width="600" alt="Новый чат TerraCode на развёрнутом Fold">
 
@@ -14,7 +14,7 @@
 
 - **Диалог**. Укажи тему, текст или ошибку в одном из четырёх пресетов. Кнопка **Вставить в чат** добавит задание к черновику для проверки перед отправкой. В разделе **Все пресеты** доступны 12 задач и свои стили. Набери `/` для подсказок.
 - **Правила чата**. Нажми значок карандаша под сообщением. Выбери готовую инструкцию или задай свою. Правило привязано к этому диалогу, его можно сменить в любое время. Настройки применяются и к ответам персонажа в плавающем окне.
-- **Поиск**. В режиме «Диалог» включи поиск на один запрос. После подтверждения и отправки вопрос длиной до 256 символов получат Википедия и Mwmbl. Они не получают историю, инструкции и данные персонажа. TerraCode передаёт найденные фрагменты локальной модели и показывает до трёх ссылок под ответом. Проверь вывод по ссылкам, особенно если источники расходятся. При ошибке черновик остаётся. Повторно включи поиск, чтобы повторить запрос к источникам.
+- **Автопоиск**. Нажми **Поиск → Включить автопоиск**. На вопросы о свежих данных TerraCode сразу ищет источники. Если в обычном ответе модель признаётся, что не знает факта, TerraCode ищет сведения и заново отвечает на исходный вопрос. Под ответом можно открыть до трёх ссылок. Проверяй важные факты по ним.
 - **Каталог Gallery** загружает открытые модели LiteRT-LM с Hugging Face прямо в TerraCode. В списке есть [Gemma 4 E4B IT](https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm), [Gemma 4 E2B IT](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm), Qwen, Phi и другие модели. Открытый файл `.litertlm` можно добавить по ссылке. Для моделей с ограниченным доступом прими условия в браузере и импортируй файл. Раздел «Фото и звук» ведёт в отдельное приложение Google AI Edge Gallery.
 
 <p>
@@ -24,6 +24,15 @@
 </p>
 
 [Пример переписки](docs/conversation.png) · [Чат с персонажем](docs/littleterras.png)
+
+## Поиск в интернете
+
+Попробуй «Какая сейчас версия Android?» или «Поищи в интернете, кто такой Алан Тьюринг?». TerraCode использует Википедию и Mwmbl. Они получают текст текущего вопроса или ключевые слова из него. Ответ по найденным фрагментам составляет выбранная модель на устройстве. Если модель не справилась, приложение покажет доступные выдержки. В истории сохраняются ответ и ссылки. При отсутствии сети или результатов черновик остаётся в поле ввода.
+
+- При первом подходящем вопросе в обычном диалоге TerraCode предлагает включить автопоиск. До подтверждения вопрос остаётся на устройстве. Можно выбрать поиск для одного сообщения. Нажми **Автопоиск → Отключить автопоиск**, чтобы отвечать локально.
+- В разделе «Код» и у каждого LittleTerra включай поиск отдельно. У персонажа настройка распространяется и на его плавающее окно. Нажатие «Стоп» отменяет обработку. Уже отправленный поисковый запрос отозвать нельзя.
+- Лимит запроса составляет 256 символов. Автопоиск пропускает многострочный текст, некоторые фрагменты кода и очевидные личные данные. Фильтр может ошибаться. Не включай автопоиск для конфиденциальных вопросов. Файлы из редактора, история чата, системные правила, профиль и память бота к поисковому запросу не добавляются.
+- Автопоиск распознаёт типичные формулировки на русском и английском. Модель может уверенно ошибаться, а найденные сведения могут устареть. Для обязательной проверки выбери **Поиск → Включить на один вопрос**.
 
 ## Как запустить Gemma 4 на GPU
 
@@ -96,11 +105,15 @@
 
 TerraCode is a standalone Android 8+ app with its own icon and storage. It leaves the home screen unchanged. No launcher, account or API key is required. ChatGPT and Codex accounts are not connected.
 
-### Version 1.4.0
+### Version 1.5.0
 
 The monochrome chat follows the Android theme. Windows at least 640 dp wide show persistent navigation and recent threads. On smaller screens use the menu button or swipe from the left. Choose a starter or browse all twelve prompt templates. Insert a task into the draft, use a slash command to switch modes or tap the pencil to set a rule for one thread.
 
-Web search is off by default. After you opt in for a single question, Wikipedia and Mwmbl receive the query only, up to 256 characters. The on-device model reads excerpts and you can open up to three sources. Verify important claims. Searching for models also uses the network. In Gallery, select a public LiteRT-LM file or paste a Hugging Face file link. Confirm and keep Gallery open until verification completes. The app checks the size, SHA-256 and model structure before replacing the current LiteRT file. Cancel to keep the old model. For gated models, accept the license in a browser and import your download. Multimedia tasks require the separate Google AI Edge Gallery application.
+Choose **Search → Enable auto search** to check recent facts immediately and retry when the model expresses uncertainty in English or Russian. Regular chat asks for permission on first use. Code and each LittleTerra have separate opt-ins. A character’s setting also applies in its floating window. Choose **Use once** to force a lookup or **Turn off auto search** to stay offline.
+
+Wikipedia and Mwmbl receive the current question or search terms derived from it, up to 256 characters. Chat history, character memory, custom rules and editor files stay local. Keep private details out of search questions. The automatic filters can miss sensitive content. The local model reads search excerpts and the app links to up to three sources. If synthesis fails you can read the excerpts. A confident model can still be wrong and sources may be stale.
+
+Searching for models also uses the network. In Gallery, select a public LiteRT-LM file or paste a Hugging Face file link. Confirm and keep Gallery open until verification completes. The app checks the size, SHA-256 and model structure before replacing the current LiteRT file. Cancel to keep the old model. For gated models, accept the license in a browser and import your download. Multimedia tasks require the separate Google AI Edge Gallery application.
 
 Tap the conversation header to check Gemini Nano through AICore or try its optional Preview channel. Choose **Download LiteRT models** or import a compatible text model. The context budget is 4,000 tokens. GPU acceleration for LiteRT is enabled by default, including LittleTerras. Try the standard Gemma 4 E2B (2.48 GB) or E4B (3.49 GB) first. Watch the header when sending a prompt. If GPU startup fails before output, the app tries CPU once and remembers a successful fallback for that model until you retry GPU or restart. GPU-specific files may require a compatible driver. This file is separate from the GGUF slot. Model compatibility and RAM requirements vary by device. The Hugging Face catalog accepts a search term or a direct link to a public GGUF. On ARM64 or x86_64 you can also download the verified 491 MB Qwen model or import one compatible, trusted GGUF v2/v3 file. The APK does not contain model weights. Replies run locally. Device speech recognition may use the network.
 

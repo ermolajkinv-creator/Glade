@@ -47,4 +47,53 @@ class WebLookupTest {
         assertEquals(pages.take(3), mergeHits(pages, emptyList()))
         assertEquals(pages.take(3), mergeHits(emptyList(), pages))
     }
+
+    @Test fun naturalQuestionsKeepTheSubjectAndSwitchLanguage() {
+        assertEquals(LookupTerms("Алан Тьюринг", "Алан Тьюринг", true, false),
+            lookupTerms("Скажи, пожалуйста, кто такой Алан Тьюринг?", false))
+        assertEquals(LookupTerms("Vulkan", "What is Vulkan", false, false),
+            lookupTerms("Please, What is Vulkan?", true))
+        assertEquals("C++", lookupTerms("Что такое C++?", true).topic)
+        assertEquals("Android 16", lookupTerms("Когда вышел Android 16?", true).topic)
+        assertEquals("Android 16", lookupTerms("When was Android 16 released?", false).topic)
+        assertEquals("Android version", lookupTerms("What is the latest version of Android?", false).topic)
+        assertTrue(lookupTerms("Какая последняя версия Android?", true).fresh)
+        assertTrue(lookupTerms("сегодня новости Kotlin", true).fresh)
+    }
+
+    @Test fun unrelatedHeadlinesAndWrongVersionsAreDiscarded() {
+        val pages = listOf(WebHit("Чемпионы мира по шахматам", "https://example.com/a", "Шахматы"))
+        val soccer = WebHit("Чемпион мира по футболу", "https://example.com/b", "Футбол")
+        assertEquals(pages, relevantHits(lookupTerms("Кто сейчас чемпион мира по шахматам?", true), pages, listOf(soccer)))
+        val version = WebHit("Android 16", "https://example.com/16", "Release")
+        val unrelated = WebHit("Android 13", "https://example.com/13", "Release")
+        assertEquals(listOf(version), relevantHits(lookupTerms("When was Android 16 released?", false),
+            listOf(unrelated, version), listOf(version)))
+    }
+
+    @Test fun latestVersionPrefersTheReleaseNamedInTheArticle() {
+        val history = WebHit("История версий Android", "https://example.com/a", "Последняя версия системы — Android 17.")
+        val current = WebHit("Android 17", "https://example.com/b", "Мобильная система")
+        val previous = WebHit("Android 14", "https://example.com/c", "Мобильная система")
+        val terms = lookupTerms("Какая последняя версия Android?", true)
+        val hits = relevantHits(terms, listOf(history, previous, current), emptyList())
+        assertEquals(listOf("История версий Android", "Android 17"), hits.map { it.title })
+    }
+
+    @Test fun timeoutOfOneProviderKeepsTheOtherAndOutageIsDistinctFromNoResults() {
+        val terms = lookupTerms("What is Vulkan?", false)
+        val wiki = """{"pages":[{"key":"Vulkan","title":"Vulkan","excerpt":"Graphics API"}]}"""
+        val result = runBlocking {
+            lookupWith(terms, 150) { url ->
+                if ("wikipedia.org" in url) wiki else kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        assertEquals("Vulkan", result.single().title)
+        assertThrows(java.io.IOException::class.java) {
+            runBlocking { lookupWith(terms, 150) { throw java.io.IOException() } }
+        }
+        assertTrue(runBlocking {
+            lookupWith(terms, 150) { url -> if ("wikipedia.org" in url) """{"pages":[]}""" else "invalid" }
+        }.isEmpty())
+    }
 }
