@@ -18,6 +18,12 @@
         android:dataExtractionRules="@xml/no_backup" android:icon="@mipmap/ic_terra"
         android:label="TerraCode" android:theme="@style/Theme.TerraCode"
         android:usesCleartextTraffic="false" android:supportsRtl="true">
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos" android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/photo_paths"/>
+        </provider>
+        <!-- LiteRT 2.5 declares the optional OpenCL libraries in its own manifest. -->
         <activity android:name=".MainActivity" android:exported="true" android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize" android:launchMode="singleTop"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">

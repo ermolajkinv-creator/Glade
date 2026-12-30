@@ -429,7 +429,7 @@ class OverlayService : Service() {
                 val text = when {
                     nano -> askNano(rule, previous, question, preview)
                     choice == BackendChoice.LITE || (!hasFile && lite) -> generateGguf(applicationContext,
-                        liteModel(), false, rule, previous, question) { answer?.text = it }
+                        liteModel(), prefs.getBoolean(LITE_GPU_PREF, true), rule, previous, question) { answer?.text = it }
                     hasFile -> generateGguf(applicationContext, terraModel(), prefs.getBoolean("gpu", true),
                         rule, previous, question) { answer?.text = it }
                     else -> return@launch showInfo(R.string.lt_model_first)

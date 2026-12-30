@@ -2,7 +2,6 @@ package dev.terra.code
 
 import android.content.Context
 import android.net.Uri
-import android.os.SystemClock
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +21,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.RandomAccessFile
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
@@ -31,7 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 private const val LITE_PREFS = "terracode_litert"
 private const val MAX_LITE = 64L shl 30
-private const val SPARE = 64L shl 20
+internal const val LITE_SPARE = 64L shl 20
 
 internal fun Context.liteModel() = File(filesDir, "terracode/active.litertlm")
 
@@ -108,12 +109,14 @@ internal object LiteTransfer {
     val state = MutableStateFlow(ModelStatus())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
-    @Volatile private var opened: InputStream? = null
+    @Volatile private var interrupt: (() -> Unit)? = null
+    var pendingName: String? = null
+        private set
 
     fun cancel() {
-        val stream = opened
+        val abort = interrupt
         job?.cancel()
-        if (stream != null) scope.launch(Dispatchers.IO) { runCatching { stream.close() } }
+        if (abort != null) scope.launch(Dispatchers.IO) { runCatching { abort() } }
     }
 
     // Main dispatcher serializes entry with GGUF operations and both chat surfaces.
@@ -124,9 +127,14 @@ internal object LiteTransfer {
         val app = context.applicationContext
         val target = app.liteModel()
         val tmp = File(target.parentFile, "active.litertlm.part")
+        pendingName = source?.title
         state.value = ModelStatus(
             busy = true, total = source?.size ?: 0, revision = old.revision,
-            message = if (source == null) R.string.model_removing else R.string.lm_lite_loading
+            message = when {
+                source == null -> R.string.model_removing
+                source.remote != null -> R.string.gal_loading
+                else -> R.string.lm_lite_loading
+            }
         )
         job = scope.launch {
             var revision = old.revision
@@ -145,67 +153,101 @@ internal object LiteTransfer {
                         prefs.putString("name", source.title).putLong("size", target.length()).apply()
                     }
                     revision++
+                    runCatching { File(app.cacheDir, "litert").deleteRecursively() }
                 }
                 if (source == null) R.string.model_removed else R.string.model_saved
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 when {
-                    revision != old.revision -> R.string.model_saved
+                    revision != old.revision -> if (source == null) R.string.model_removed else R.string.model_saved
                     !isActive -> R.string.model_stopped
+                    e is LiteAccessRequired -> R.string.gal_restricted
+                    e is LiteNoSpace -> R.string.model_space
+                    e is LiteSizeError || e is java.io.EOFException -> R.string.gal_bad_size
+                    e is LiteDigestError -> R.string.gal_bad_hash
+                    source?.remote != null && e is IllegalArgumentException -> R.string.model_invalid
+                    source?.remote != null -> R.string.gal_error
                     else -> R.string.lm_lite_invalid
                 }
             } finally {
-                opened = null
+                interrupt = null
                 withContext(NonCancellable + Dispatchers.IO) { tmp.delete() }
             }
+            pendingName = null
             state.value = ModelStatus(message = result, revision = revision)
         }
     }
 
     private suspend fun stage(app: Context, source: ModelSource, tmp: File) {
-        val worker = currentCoroutineContext()
-        val uri = requireNotNull(source.uri)
-        require(uri.scheme == "content" && source.size <= MAX_LITE)
         val dir = requireNotNull(tmp.parentFile)
         require(dir.isDirectory || dir.mkdirs())
-        require(dir.usableSpace > SPARE + source.size.coerceAtLeast(0))
-        var bytes = 0L
-        var last = 0L
-        requireNotNull(app.contentResolver.openInputStream(uri)).use { input ->
-            opened = input
-            // Detect a mistaken GGUF selection before copying gigabytes from the provider.
-            val head = ByteArray(32).also { DataInputStream(input).readFully(it) }
-            liteHeaderEnd(head, if (source.size > 0) source.size else MAX_LITE)
-            FileOutputStream(tmp).use { output ->
-                output.write(head)
-                bytes = head.size.toLong()
-                val buffer = ByteArray(128 * 1024)
-                while (true) {
-                    worker.ensureActive()
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    bytes += n
-                    require(bytes <= MAX_LITE && (source.size <= 0 || bytes <= source.size))
-                    output.write(buffer, 0, n)
-                    val now = SystemClock.elapsedRealtime()
-                    if (now - last >= 120) {
-                        require(dir.usableSpace > SPARE)
-                        state.value = state.value.copy(bytes = bytes)
-                        last = now
-                    }
-                }
-                output.fd.sync()
+        require(source.size <= MAX_LITE)
+        if (dir.usableSpace <= LITE_SPARE + source.size.coerceAtLeast(0)) throw LiteNoSpace()
+        suspend fun copy(input: InputStream) {
+            copyLitePayload(input, source, tmp) { bytes ->
+                state.value = state.value.copy(bytes = bytes)
             }
         }
-        opened = null
-        worker.ensureActive()
-        require(source.size <= 0 || source.size == bytes)
-        state.value = state.value.copy(bytes = bytes, message = R.string.model_verifying)
+        val remote = source.remote
+        if (remote != null) {
+            require(remote.size == source.size && source.uri == null)
+            fetchLite(remote, { interrupt = it }, ::copy)
+        } else {
+            val uri = requireNotNull(source.uri)
+            require(uri.scheme == "content")
+            requireNotNull(app.contentResolver.openInputStream(uri)).use { input ->
+                interrupt = { input.close() }
+                copy(input)
+            }
+            interrupt = null
+        }
+        currentCoroutineContext().ensureActive()
+        state.value = state.value.copy(message = R.string.model_verifying)
         checkLiteFile(tmp)
     }
 }
 
+// Both the picker and the Hub write to the same staging file. The active model
+// is published by a single atomic move only after all of these checks succeed.
+internal suspend fun copyLitePayload(
+    input: InputStream, source: ModelSource, tmp: File, progress: (Long) -> Unit
+) {
+    val worker = currentCoroutineContext()
+    val expected = source.remote?.sha256
+    val digest = expected?.let { MessageDigest.getInstance("SHA-256") }
+    val stream = if (digest != null) DigestInputStream(input, digest) else input
+    worker.ensureActive()
+    val head = ByteArray(32).also { DataInputStream(stream).readFully(it) }
+    liteHeaderEnd(head, if (source.size > 0) source.size else MAX_LITE)
+    var bytes = head.size.toLong()
+    var last = System.nanoTime()
+    FileOutputStream(tmp).use { output ->
+        output.write(head)
+        val buffer = ByteArray(128 * 1024)
+        while (true) {
+            worker.ensureActive()
+            val n = stream.read(buffer)
+            if (n < 0) break
+            bytes += n
+            if (bytes > MAX_LITE || source.size > 0 && bytes > source.size) throw LiteSizeError()
+            output.write(buffer, 0, n)
+            val now = System.nanoTime()
+            if (now - last >= 120_000_000L) {
+                if (tmp.usableSpace < LITE_SPARE) throw LiteNoSpace()
+                progress(bytes)
+                last = now
+            }
+        }
+        worker.ensureActive()
+        if (source.size > 0 && source.size != bytes) throw LiteSizeError()
+        if (digest != null && digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) } != expected)
+            throw LiteDigestError()
+        output.fd.sync()
+    }
+    progress(bytes)
+}
+
 @Composable
-internal fun LiteManager(onSelect: () -> Unit) {
+internal fun LiteManager(backendControls: @Composable () -> Unit = {}, onSelect: () -> Unit) {
     val context = LocalContext.current
     val transfer by LiteTransfer.state.collectAsStateWithLifecycle()
     val other by ModelTransfer.state.collectAsStateWithLifecycle()
@@ -228,7 +270,8 @@ internal fun LiteManager(onSelect: () -> Unit) {
     }
 
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("LiteRT · CPU", style = MaterialTheme.typography.titleMedium)
+        Text("LiteRT", style = MaterialTheme.typography.titleMedium)
+        backendControls()
         Text(stringResource(R.string.lm_lite_info), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (installed.isNotEmpty()) {

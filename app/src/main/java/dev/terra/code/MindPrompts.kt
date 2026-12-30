@@ -47,7 +47,11 @@ internal fun Welcome(space: Space, bot: LittleTerra?, ru: Boolean, pick: (String
         "explain" to Glyph.Book, "summarize" to Glyph.Summary, "debug" to Glyph.Code, "outline" to Glyph.Plan)
     Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(bot?.let { it.avatar + " " + it.name } ?: stringResource(if (code) R.string.ai_code_title else R.string.lm_start),
+        if (bot != null) {
+            BotAvatar(bot, 82.dp)
+            Spacer(Modifier.height(12.dp))
+        }
+        Text(bot?.name ?: stringResource(if (code) R.string.ai_code_title else R.string.lm_start),
             fontFamily = FontFamily.Serif, fontSize = 32.sp, lineHeight = 39.sp, letterSpacing = (-1.1).sp,
             textAlign = TextAlign.Center)
         Spacer(Modifier.height(17.dp))

@@ -30,43 +30,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-// Pinned revisions keep file names and byte counts in sync. The user's
-// browser handles the license agreement, sign-in and the actual transfer.
-private data class GalleryModel(
-    val title: String, val repository: String, val revision: String, val file: String,
-    val bytes: Long, val gated: Boolean = false
-) {
-    val page = "https://huggingface.co/litert-community/$repository"
-    val download = "$page/resolve/$revision/$file?download=true"
-}
-
-private val catalogue = listOf(
-    GalleryModel("Gemma 4 E4B IT", "gemma-4-E4B-it-litert-lm", "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e",
-        "gemma-4-E4B-it.litertlm", 3486040064L),
-    GalleryModel("Gemma 4 E2B IT", "gemma-4-E2B-it-litert-lm", "c6a1202a829ddd234650c1adaebfa7215c935c8b",
-        "gemma-4-E2B-it.litertlm", 2481831936L),
-    GalleryModel("Qwen3 0.6B · 4-bit", "Qwen3-0.6B", "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
-        "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", 343490560),
-    GalleryModel("SmolLM2 360M Instruct", "SmolLM2-360M-Instruct", "327625a06971d1333da38549f7680e30ced80a6e",
-        "SmolLM2_360M_instruct.litertlm", 373719040),
-    GalleryModel("Granite 4.0 350M", "granite-4.0-350m-litert-lm", "6f1e9bce89b174930a79de82d0dcdede708f8c34",
-        "granite-4.0-350m_q8_ekv1280.litertlm", 468209584),
-    GalleryModel("Qwen3 0.6B", "Qwen3-0.6B", "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
-        "Qwen3-0.6B.litertlm", 613722264),
-    GalleryModel("Qwen3 1.7B · 4-bit", "Qwen3-1.7B", "3e71fdc616e563401dead2e0992fbf39c79390f6",
-        "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm", 977184032),
-    GalleryModel("Qwen2.5 1.5B Instruct", "Qwen2.5-1.5B-Instruct", "60257f9f1d00ca1f24cc5ce3b829b4139be1ca2b",
-        "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm", 1597922856),
-    GalleryModel("Qwen3 1.7B", "Qwen3-1.7B", "3e71fdc616e563401dead2e0992fbf39c79390f6",
-        "Qwen3_1.7B.litertlm", 1754890240),
-    GalleryModel("DeepSeek R1 Distill Qwen 1.5B", "DeepSeek-R1-Distill-Qwen-1.5B",
-        "1e4af2ff557cbb7b7ff12ff4b0a7a1fac1f126a5",
-        "DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm", 1833451520),
-    GalleryModel("Gemma 3 270M IT", "gemma-3-270m-it", "9d2093270fb5aa49a986b49b5779d763dde7b630",
-        "gemma3-270m-it-q8.litertlm", 304005120, gated = true),
-    GalleryModel("Gemma 3 1B IT", "Gemma3-1B-IT", "a9bd85643f05cdb1e5cd5af7ba4e74b0e8210ca0",
-        "Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm", 584417280, gated = true)
-)
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private fun Context.visitGalleryPage(url: String) {
     try {
@@ -77,12 +45,30 @@ private fun Context.visitGalleryPage(url: String) {
 }
 
 @Composable
-internal fun Gallery(modifier: Modifier, close: () -> Unit, models: () -> Unit, prompts: () -> Unit) {
+internal fun Gallery(
+    modifier: Modifier, close: () -> Unit, models: () -> Unit, prompts: () -> Unit,
+    onSelectLite: () -> Unit = {}
+) {
     val c = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val context = LocalContext.current
     var external by rememberSaveable { mutableStateOf(false) }
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var selected by remember { mutableStateOf<GalleryModel?>(null) }
+    var paste by rememberSaveable { mutableStateOf(false) }
+    var installing by rememberSaveable { mutableStateOf<String?>(null) }
+    var previous by rememberSaveable { mutableLongStateOf(-1L) }
+    val transfer by LiteTransfer.state.collectAsStateWithLifecycle()
+    val other by ModelTransfer.state.collectAsStateWithLifecycle()
+    val installed = remember(transfer.revision) { context.liteName() }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(transfer.busy, transfer.revision, external) {
+        if (transfer.busy && !external) list.scrollToItem(0)
+        if (!transfer.busy && installing != null) {
+            val activated = transfer.revision > previous && installed == installing
+            installing = null
+            if (activated) onSelectLite()
+        }
+    }
     BackHandler(onBack = close)
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         val width = Modifier.widthIn(max = 680.dp).fillMaxWidth()
@@ -108,32 +94,42 @@ internal fun Gallery(modifier: Modifier, close: () -> Unit, models: () -> Unit, 
             }
         }
         key(external) {
-            LazyColumn(width.weight(1f), contentPadding = PaddingValues(16.dp),
+            LazyColumn(width.weight(1f), state = if (external) androidx.compose.foundation.lazy.rememberLazyListState() else list,
+                contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 if (external) {
                     item { ExternalGallery() }
                 } else {
+                    if (transfer.busy || transfer.message != 0 || installed.isNotEmpty()) item {
+                        GalleryProgress(transfer, installed, onSelectLite)
+                    }
                     item {
                         Text(stringResource(R.string.gal_intro), style = type.bodyMedium, color = c.onSurfaceVariant)
-                        Button(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), onClick = models) {
-                            Text(stringResource(R.string.gal_import))
-                        }
-                        TextButton(onClick = prompts, modifier = Modifier.fillMaxWidth()) {
-                            GlyphIcon(Glyph.Book, 18)
-                            Spacer(Modifier.width(10.dp))
-                            Text(stringResource(R.string.lm_presets))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                            FilledTonalButton(onClick = models, modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.gal_import))
+                            }
+                            OutlinedButton(onClick = { paste = true }, modifier = Modifier.weight(1f),
+                                enabled = !transfer.busy && !other.busy) { Text(stringResource(R.string.gal_link)) }
                         }
                     }
                     item { GalleryTitle(R.string.gal_public) }
-                    items(catalogue.filterNot { it.gated }, key = { it.file }) { model ->
-                        ModelEntry(model) { selected = model.file }
+                    items(liteCatalog.filterNot { it.gated }, key = { it.model.file }) { model ->
+                        ModelEntry(model) { selected = model }
                     }
                     item {
                         GalleryTitle(R.string.gal_sign_in)
                         Text(stringResource(R.string.gal_license), color = c.onSurfaceVariant, style = type.bodyMedium)
                     }
-                    items(catalogue.filter { it.gated }, key = { it.file }) { model ->
-                        ModelEntry(model) { selected = model.file }
+                    items(liteCatalog.filter { it.gated }, key = { it.model.file }) { model ->
+                        ModelEntry(model) { selected = model }
+                    }
+                    item {
+                        TextButton(onClick = prompts, modifier = Modifier.fillMaxWidth()) {
+                            GlyphIcon(Glyph.Book, 18)
+                            Spacer(Modifier.width(10.dp))
+                            Text(stringResource(R.string.lm_presets))
+                        }
                     }
                     item {
                         Text(stringResource(R.string.gal_requirements), color = c.onSurfaceVariant,
@@ -143,30 +139,136 @@ internal fun Gallery(modifier: Modifier, close: () -> Unit, models: () -> Unit, 
             }
         }
     }
-    catalogue.find { it.file == selected }?.let { model ->
+    if (paste) LiteLinkDialog({ paste = false }) {
+        paste = false
+        selected = it
+    }
+    selected?.let { model ->
+        val file = model.model
+        var space by remember(model) { mutableLongStateOf(-1L) }
+        LaunchedEffect(model) {
+            if (!model.gated) space = withContext(Dispatchers.IO) { context.filesDir.usableSpace }
+        }
+        val enough = supportsLocalGguf() && space > file.size + LITE_SPARE
         InputDialog(
             onDismissRequest = { selected = null },
             title = { Text(model.title) },
             text = {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Hugging Face  ·  " + Formatter.formatFileSize(context, model.bytes), fontWeight = FontWeight.Medium)
-                    Text(model.file, style = type.bodySmall, color = c.onSurfaceVariant)
-                    if (model.gated) Text(stringResource(R.string.gal_license))
-                    Text(stringResource(R.string.gal_requirements), color = c.onSurfaceVariant)
+                    Text("Hugging Face  ·  " + Formatter.formatFileSize(context, file.size), fontWeight = FontWeight.Medium)
+                    Text(file.repo, style = type.bodySmall)
+                    Text(file.file, style = type.bodySmall, color = c.onSurfaceVariant)
+                    if (!supportsLocalGguf()) Text(stringResource(R.string.chat_abi), color = c.error)
+                    if (model.gated) {
+                        Text(stringResource(R.string.gal_license))
+                    } else {
+                        if (space >= 0) Text(
+                            stringResource(R.string.gal_space, Formatter.formatFileSize(context, space)),
+                            color = if (enough) c.onSurface else c.error, style = type.bodyMedium
+                        )
+                        if (space >= 0 && !enough) Text(stringResource(R.string.model_space), color = c.error)
+                        if (installed.isNotEmpty()) Text(stringResource(R.string.gal_replace, installed))
+                        Text(stringResource(R.string.gal_verify), style = type.bodyMedium)
+                        Text("SHA-256 · " + file.sha256, color = c.onSurfaceVariant, style = type.bodySmall)
+                        if (model.gpu) Text(stringResource(R.string.gal_gpu_hint))
+                    }
+                    Text(stringResource(R.string.gal_requirements), color = c.onSurfaceVariant, style = type.bodySmall)
                     OutlinedButton(onClick = { context.visitGalleryPage(model.page) }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(if (model.gated) R.string.gal_access else R.string.gal_card))
                     }
                 }
             },
             confirmButton = {
-                Button(onClick = { context.visitGalleryPage(model.download) }) {
-                    Text(stringResource(R.string.gal_download))
-                }
+                if (model.gated) Button(onClick = { context.visitGalleryPage(file.url + "?download=true") }) {
+                    Text(stringResource(R.string.gal_browser))
+                } else Button(
+                    enabled = enough && !transfer.busy && !other.busy,
+                    onClick = {
+                        previous = transfer.revision
+                        val title = file.file.substringAfterLast('/')
+                        LiteTransfer.start(context, ModelSource(null, title, file.size, file))
+                        if (LiteTransfer.state.value.busy) installing = title
+                        selected = null
+                    }
+                ) { Text(stringResource(R.string.gal_download)) }
             },
             dismissButton = { TextButton(onClick = { selected = null }) { Text(stringResource(R.string.close)) } }
         )
     }
+}
+
+@Composable
+private fun GalleryProgress(status: ModelStatus, name: String, onSelectLite: () -> Unit) {
+    val context = LocalContext.current
+    val style = MaterialTheme.typography
+    fun size(n: Long) = Formatter.formatShortFileSize(context, n)
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (status.message != 0) Text(stringResource(status.message), style = style.bodyMedium)
+            if (status.busy) {
+                LiteTransfer.pendingName?.let { Text(it, style = style.titleSmall) }
+                if (status.total > 0) {
+                    val progress = (status.bytes.toFloat() / status.total).coerceIn(0f, 1f)
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                    Text("${size(status.bytes)} / ${size(status.total)} · ${(progress * 100).toInt()}%", style = style.labelLarge)
+                } else LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (status.message != R.string.model_removing) TextButton(onClick = LiteTransfer::cancel) {
+                    Text(stringResource(R.string.model_stop))
+                }
+            } else if (name.isNotEmpty()) {
+                Text(name, style = style.titleSmall)
+                Button(onClick = onSelectLite, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.lm_lite_use))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiteLinkDialog(close: () -> Unit, ready: (GalleryModel) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var value by remember { mutableStateOf("") }
+    var error by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(false) }
+    InputDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.gal_link)) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = value, onValueChange = { value = it.take(960); error = 0 },
+                    label = { Text(stringResource(R.string.gal_url)) }, enabled = !loading,
+                    maxLines = 4, modifier = Modifier.fillMaxWidth()
+                )
+                Text(stringResource(R.string.gal_link_help), style = MaterialTheme.typography.bodySmall)
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
+                if (error == R.string.gal_link_error) parseLiteLink(value)?.let { ref ->
+                    TextButton(onClick = { context.visitGalleryPage("https://huggingface.co/${ref.repo}") }) {
+                        Text(stringResource(R.string.gal_card))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(enabled = !loading, onClick = {
+                if (parseLiteLink(value) == null) error = R.string.gal_link_invalid
+                else scope.launch {
+                    error = 0
+                    loading = true
+                    try { ready(inspectLiteLink(value)) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { error = R.string.gal_link_error }
+                    finally { loading = false }
+                }
+            }) { Text(stringResource(R.string.gal_check)) }
+        },
+        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.close)) } }
+    )
 }
 
 @Composable
@@ -184,7 +286,15 @@ private fun ModelEntry(model: GalleryModel, pick: () -> Unit) {
             GlyphIcon(Glyph.Atom, side = 24)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(model.title, style = MaterialTheme.typography.titleSmall)
-                Text(Formatter.formatFileSize(LocalContext.current, model.bytes) + "  ·  .litertlm",
+                val hint = when {
+                    model.gated -> R.string.gal_auth
+                    model.gpu -> R.string.gal_gpu
+                    model.title.startsWith("Gemma 4") -> R.string.gal_full
+                    model.title.contains("Coder") -> R.string.gal_coder
+                    model.model.size < 700_000_000 -> R.string.gal_small
+                    else -> R.string.gal_lite
+                }
+                Text(Formatter.formatFileSize(LocalContext.current, model.model.size) + "  ·  " + stringResource(hint),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(19.dp))

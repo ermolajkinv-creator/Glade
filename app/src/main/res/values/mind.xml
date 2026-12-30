@@ -34,7 +34,7 @@
     <string name="lm_web_error">Could not open link</string>
     <string name="lm_lite">Import .litertlm</string>
     <string name="lm_lite_use">Use LiteRT</string>
-    <string name="lm_lite_info">CPU chat. Choose a compatible .litertlm text model. The GGUF file will be kept.</string>
+    <string name="lm_lite_info">Download a text model or import a .litertlm file. Your GGUF file will be kept.</string>
     <string name="lm_lite_invalid">Cannot open LiteRT model. Check the format, permissions and available space.</string>
     <string name="lm_lite_replace">Install %1$s? The current LiteRT model will be replaced after validation.</string>
     <string name="lm_install">Install</string>

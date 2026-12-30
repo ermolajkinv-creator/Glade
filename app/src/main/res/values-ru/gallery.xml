@@ -1,14 +1,14 @@
 <resources>
     <string name="gal_chat">Для чата</string>
     <string name="gal_media">Фото и звук</string>
-    <string name="gal_intro">Выбери текстовую модель и скачай файл с Hugging Face в браузере. Затем вернись сюда и импортируй его из «Загрузок» для чата в TerraCode.</string>
-    <string name="gal_import">К импорту .litertlm</string>
+    <string name="gal_intro">Останься в каталоге до конца загрузки, чтобы сразу перейти в чат. Если выйдешь, вернись и нажми «Использовать LiteRT».</string>
+    <string name="gal_import">Из файла</string>
     <string name="gal_public">Без входа в Hugging Face</string>
-    <string name="gal_sign_in">Gemma 3 · нужен вход</string>
-    <string name="gal_license">Войди в Hugging Face в браузере и прими условия Gemma на странице выбранной модели. Затем вернись к скачиванию.</string>
-    <string name="gal_access">Открыть условия Gemma</string>
+    <string name="gal_sign_in">Нужен вход в Hugging Face</string>
+    <string name="gal_license">В браузере войди в Hugging Face и прими условия модели. Скачай файл и выбери «Из файла» в TerraCode.</string>
+    <string name="gal_access">Открыть условия</string>
     <string name="gal_card">Страница модели</string>
-    <string name="gal_requirements">При импорте TerraCode создаёт копию файла. Проверь свободное место. Для запуска также нужна оперативная память, совместимость зависит от модели и телефона.</string>
+    <string name="gal_requirements">Для чата нужны свободная оперативная память и поддержка модели на телефоне.</string>
     <string name="gal_download">Скачать</string>
     <string name="gal_external">Для Gallery нужен Android 12 или новее. Модели для этих задач загружаются в самом Gallery.</string>
     <string name="gal_official">Открыть Gallery на GitHub</string>
@@ -16,4 +16,26 @@
     <string name="gal_audio">Преврати аудиозапись в текст и переведи её.</string>
     <string name="gal_video">Опиши сцену и найди её на шкале времени видео.</string>
     <string name="gal_browser_error">Не удалось открыть ссылку. Проверь, установлен ли браузер.</string>
+    <string name="gal_verify">Сверим размер, SHA-256 и формат файла. Для больших моделей лучше Wi-Fi. Оставь TerraCode открытым до завершения.</string>
+    <string name="gal_space">Свободно на устройстве — %1$s</string>
+    <string name="gal_replace">После проверки новая модель заменит %1$s. Файл GGUF сохранится.</string>
+    <string name="gal_loading">Загрузка с Hugging Face…</string>
+    <string name="gal_error">Не удалось загрузить модель. Проверь интернет, свободную память и доступ к модели на Hugging Face.</string>
+    <string name="gal_restricted">Hugging Face ограничил доступ. Открой страницу модели, проверь условия и импортируй файл вручную.</string>
+    <string name="gal_browser">В браузере</string>
+    <string name="gal_auth">Вход через браузер</string>
+    <string name="gal_link">По ссылке</string>
+    <string name="gal_url">Ссылка на .litertlm</string>
+    <string name="gal_link_help">Вставь ссылку на отдельный файл с huggingface.co без ключей и параметров входа. TerraCode запросит размер и SHA-256. Выбирай авторов, которым доверяешь.</string>
+    <string name="gal_check">Проверить</string>
+    <string name="gal_link_invalid">Нужна HTTPS-ссылка с huggingface.co на файл .litertlm.</string>
+    <string name="gal_link_error">Файл недоступен или для него нет данных для проверки. Проверь ссылку и доступ к модели.</string>
+    <string name="gal_gpu">Для GPU</string>
+    <string name="gal_gpu_hint">Версия для совместимых GPU. Включи ускорение в настройках моделей. Если она не запускается, выбери полную версию.</string>
+    <string name="gal_full">Полная версия</string>
+    <string name="gal_coder">Для кода</string>
+    <string name="gal_small">Компактная</string>
+    <string name="gal_lite">Чат · LiteRT</string>
+    <string name="gal_bad_size">Размер файла отличается от ожидаемого. Загрузка отменена, установленная модель сохранена.</string>
+    <string name="gal_bad_hash">SHA-256 не совпадает с данными Hugging Face. Файл отклонён, установленная модель сохранена.</string>
 </resources>

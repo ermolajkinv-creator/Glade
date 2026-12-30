@@ -86,7 +86,7 @@ private class InferenceConnection : ServiceConnection {
                 PARTIAL, FINISHED -> results.trySend(
                     Snapshot(message.data.getString("text").orEmpty(), message.what == FINISHED)
                 )
-                FAILED -> results.close(IOException("GGUF generation failed"))
+                FAILED -> results.close(InferenceFailure("Local generation failed"))
             }
         }
         true
@@ -99,7 +99,7 @@ private class InferenceConnection : ServiceConnection {
     }
 
     private fun disconnected() {
-        val error = IOException("GGUF worker disconnected")
+        val error = InferenceFailure("Inference worker disconnected")
         connected.completeExceptionally(error)
         results.close(error)
     }
@@ -118,6 +118,13 @@ internal suspend fun generateGguf(
     val lite = model == app.liteModel()
     withContext(Dispatchers.IO) { require(model.canonicalFile == app.activeModel(lite)) }
     val data = request(gpu, instruction, previous, prompt).apply { putBoolean("lite", lite) }
+    if (!lite) return runWorker(app, data, update)
+    return liteRuntime.generate(LiteTransfer.state.value.revision, gpu, update) { useGpu, emit ->
+        runWorker(app, Bundle(data).apply { putBoolean("gpu", useGpu) }, emit)
+    }
+}
+
+private suspend fun runWorker(app: Context, data: Bundle, update: (String) -> Unit): String {
     val client = InferenceConnection()
     val intent = Intent(app, GgufService::class.java)
     var worker: Messenger? = null
@@ -140,7 +147,7 @@ internal suspend fun generateGguf(
             last = result.text
         }
     } catch (error: RemoteException) {
-        throw IOException("GGUF worker unavailable", error)
+        throw InferenceFailure("Inference worker unavailable").apply { initCause(error) }
     } finally {
         if (!completed) {
             try { worker?.send(client.message(CANCEL)) } catch (_: RemoteException) { /* already stopped */ }
@@ -212,7 +219,7 @@ class GgufService : Service() {
             val speakers = requireNotNull(request.getStringArray("roles")).toList()
             val turns = requireNotNull(request.getStringArray("texts")).toList()
             require(turns.size in 1..8)
-            return liteReply(file, speakers, turns) { reply.result(PARTIAL, it) }
+            return liteReply(file, request.getBoolean("gpu"), speakers, turns) { reply.result(PARTIAL, it) }
         }
         val path = file.path.toByteArray()
         val roles = requireNotNull(request.getStringArray("roles")).map { it.toByteArray() }.toTypedArray()

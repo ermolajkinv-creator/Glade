@@ -30,8 +30,12 @@ internal fun ChatControls(space: Space, bot: LittleTerra?, style: String?, chat:
                           enabled: Boolean, active: Boolean, studio: () -> Unit, stop: () -> Unit, action: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (bot != null) {
+            BotAvatar(bot, 28.dp)
+            Spacer(Modifier.width(6.dp))
+        }
         Text(when {
-            bot != null -> bot.avatar + "  " + bot.name
+            bot != null -> bot.name
             space == Space.CODE -> chat.pad.name
             else -> chat.title.ifBlank { stringResource(R.string.ai_new) }
         }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -87,8 +91,10 @@ internal fun Message(body: String, mine: Boolean, persona: LittleTerra? = null,
         }
     } else {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (persona == null) "✦  TerraCode" else persona.avatar + "  " + persona.name,
-                style = MaterialTheme.typography.labelLarge, color = c.primary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (persona != null) BotAvatar(persona, 26.dp)
+                Text(persona?.name ?: "✦  TerraCode", style = MaterialTheme.typography.labelLarge, color = c.primary)
+            }
             remember(body) { answerPieces(body) }.forEach { piece ->
                 if (piece.language == null) SelectionContainer { Text(piece.body) }
                 else Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF202020),

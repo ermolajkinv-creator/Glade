@@ -1,0 +1,10 @@
+<resources>
+    <string name="lt_camera">Камера</string>
+    <string name="lt_gallery">Галерея</string>
+    <string name="lt_camera_error">Не удалось открыть камеру. Выбери фото из галереи.</string>
+    <string name="lt_portrait">Фото персонажа</string>
+    <string name="lt_portrait_remove">Убрать фото</string>
+    <string name="lt_portrait_invalid">Не удалось открыть фото. Выбери другое изображение до 16 МБ.</string>
+    <string name="lt_portrait_error">Не удалось сохранить фото. Проверь свободное место и попробуй снова.</string>
+    <string name="lt_portrait_hint">Фото появится в чате и на экране, если у бота нет кадров анимации.</string>
+</resources>

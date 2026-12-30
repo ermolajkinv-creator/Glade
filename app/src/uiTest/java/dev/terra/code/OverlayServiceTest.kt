@@ -11,6 +11,7 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.TextView
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -27,6 +28,7 @@ import org.robolectric.shadows.ShadowWindowManagerImpl
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "ru-rRU-w360dp-h800dp-notnight-xhdpi")
 class OverlayServiceTest {
+    @get:Rule val device: org.junit.rules.TestRule = Arm64Device()
     private val bot = LittleTerra("aster", "Астра", "Картограф", greeting = "Привет из обсерватории!")
     private fun startIntent(service: OverlayService, id: String) =
         Intent(service, OverlayService::class.java).putExtra("character", id)

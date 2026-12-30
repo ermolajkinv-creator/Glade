@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -30,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private val faces = listOf("✦", "🌙", "♟", "🦉", "🌱", "🐱", "🦊", "🎨", "🐼", "🚀", "🎧", "🌊")
 
@@ -65,15 +68,22 @@ internal fun LittleTerraManager(
 ) {
     var draft by rememberSaveable(stateSaver = botDraftSaver) { mutableStateOf<LittleTerra?>(null) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val portrait = rememberSaveable(saver = PortraitEdit.Saver) { PortraitEdit() }
     val item = draft
     val original = bots.firstOrNull { it.id == item?.id }
     val canAdd = bots.size < 16
     val color = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     fun back() {
+        if (portrait.busy) return
         when {
             deleting -> deleting = false
-            item != null -> draft = null
+            item != null -> {
+                portrait.reset(context)
+                draft = null
+            }
             else -> onClose()
         }
     }
@@ -112,12 +122,22 @@ internal fun LittleTerraManager(
                             }
                         } else if (!deleting) {
                             TextButton(
-                                enabled = item.name.isNotBlank() && item.personality.isNotBlank() &&
+                                enabled = !portrait.busy && item.name.isNotBlank() && item.personality.isNotBlank() &&
                                     (original != null || canAdd),
                                 onClick = {
-                                    onSave(item.copy(name = item.name.trim(), personality = item.personality.trim(),
-                                        bio = item.bio.trim(), memory = item.memory.trim(),
-                                        style = item.style.trim(), greeting = item.greeting.trim()))
+                                    portrait.busy = true
+                                    scope.launch {
+                                        try { portrait.commit(context, item.id) }
+                                        catch (e: CancellationException) { throw e }
+                                        catch (_: Exception) {
+                                            portrait.error = R.string.lt_portrait_error
+                                            context.notifyUser(portrait.error)
+                                            return@launch
+                                        } finally { portrait.busy = false }
+                                        onSave(item.copy(name = item.name.trim(), personality = item.personality.trim(),
+                                            bio = item.bio.trim(), memory = item.memory.trim(),
+                                            style = item.style.trim(), greeting = item.greeting.trim()))
+                                    }
                                 }
                             ) { Text(stringResource(R.string.lt_save)) }
                         }
@@ -130,6 +150,7 @@ internal fun LittleTerraManager(
                                 containerColor = color.error, contentColor = color.onError
                             ), onClick = {
                                 deleting = false
+                                portrait.reset(context)
                                 draft = null
                                 onDelete(original.id)
                             }) { Text(stringResource(R.string.lt_confirm_delete)) }
@@ -139,7 +160,7 @@ internal fun LittleTerraManager(
                         }
                     } else if (item != null) {
                         key(item.id) {
-                            BotFields(item, { draft = it }, if (original == null) null else { { deleting = true } },
+                            BotFields(item, portrait, { draft = it }, if (original == null) null else { { deleting = true } },
                                 if (original == null || !canAdd) null else { { draft = item.freshCopy(bots) } })
                         }
                     } else {
@@ -152,7 +173,10 @@ internal fun LittleTerraManager(
                                 style = type.bodyMedium, color = color.onSurfaceVariant)
                             bots.forEach { bot ->
                                 key(bot.id) {
-                                    BotRow(bot, selected == bot.id, { onChoose(bot.id) }, { draft = bot })
+                                    BotRow(bot, selected == bot.id, { onChoose(bot.id) }, {
+                                        portrait.reset(context, bot.id)
+                                        draft = bot
+                                    })
                                 }
                             }
                             if (canAdd) {
@@ -199,9 +223,7 @@ private fun BotRow(bot: LittleTerra, active: Boolean, choose: () -> Unit, edit: 
         .then(action).padding(start = 10.dp, end = 2.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(42.dp).background(color.surface, CircleShape), contentAlignment = Alignment.Center) {
-            Text(bot.avatar, style = type.titleLarge)
-        }
+        BotAvatar(bot, 42.dp)
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(bot.name, style = type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -221,22 +243,49 @@ private fun BotRow(bot: LittleTerra, active: Boolean, choose: () -> Unit, edit: 
 
 @Composable
 private fun BotFields(
-    bot: LittleTerra, update: (LittleTerra) -> Unit, delete: (() -> Unit)?, duplicate: (() -> Unit)?
+    bot: LittleTerra, portrait: PortraitEdit, update: (LittleTerra) -> Unit, delete: (() -> Unit)?, duplicate: (() -> Unit)?
 ) {
     val color = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
+    val context = LocalContext.current
+    val photo = rememberPortrait(portrait.id, portrait.draft)
+    val actions = rememberPhotoActions(false, 1, portrait.busy, { portrait.busy = it }, { portrait.error = it }) {
+        portrait.stage(context, it.single())
+    }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 2.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(stringResource(R.string.lt_hint), style = type.bodyMedium, color = color.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            BotAvatar(bot, 56.dp, photo)
+            FilledTonalButton(onClick = actions.camera, enabled = !portrait.busy,
+                modifier = Modifier.weight(1f), contentPadding = PaddingValues(6.dp)) {
+                Text(stringResource(R.string.lt_camera))
+            }
+            OutlinedButton(onClick = actions.gallery, enabled = !portrait.busy,
+                modifier = Modifier.weight(1f), contentPadding = PaddingValues(6.dp)) {
+                Text(stringResource(R.string.lt_gallery))
+            }
+            if (photo != null) IconButton(onClick = { portrait.reset(context) }, enabled = !portrait.busy) {
+                Icon(Icons.Default.Close, stringResource(R.string.lt_portrait_remove))
+            }
+        }
+        if (portrait.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (portrait.error != 0) Text(stringResource(portrait.error), style = type.bodySmall, color = color.error)
+        else if (photo != null) Text(stringResource(R.string.lt_portrait_hint),
+            style = type.bodySmall, color = color.onSurfaceVariant)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             faces.forEach { emoji ->
-                val selected = bot.avatar == emoji
+                val selected = photo == null && bot.avatar == emoji
                 Box(Modifier.size(48.dp).clip(CircleShape)
                     .background(if (selected) color.primary else color.surfaceContainerHigh)
-                    .selectable(selected, role = Role.RadioButton) { update(bot.copy(avatar = emoji)) },
+                    .selectable(selected, enabled = !portrait.busy, role = Role.RadioButton) {
+                        portrait.reset(context)
+                        update(bot.copy(avatar = emoji))
+                    },
                     contentAlignment = Alignment.Center) {
                     Text(emoji, style = type.titleLarge, color = if (selected) color.onPrimary else color.onSurface)
                 }
@@ -255,10 +304,10 @@ private fun BotFields(
             update(bot.copy(memory = it))
         }
         Text(stringResource(R.string.lt_memory_about), style = type.bodySmall, color = color.onSurfaceVariant)
-        if (duplicate != null) OutlinedButton(onClick = duplicate, modifier = Modifier.fillMaxWidth()) {
+        if (duplicate != null) OutlinedButton(onClick = duplicate, enabled = !portrait.busy, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.lt_duplicate))
         }
-        if (delete != null) TextButton(onClick = delete, modifier = Modifier.fillMaxWidth()) {
+        if (delete != null) TextButton(onClick = delete, enabled = !portrait.busy, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.lt_delete), color = color.error)
         }
     }

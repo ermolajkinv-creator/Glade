@@ -10,6 +10,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
 import org.junit.Rule
+import org.junit.rules.RuleChain
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,7 +24,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "ru-rRU-w390dp-h844dp-night-xhdpi")
 class TerraUiTest {
-    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    private val ui = createAndroidComposeRule<MainActivity>()
+    @get:Rule val lifecycle: RuleChain = RuleChain.outerRule(Arm64Device()).around(ui)
     private val context get() = ui.activity
     private fun title(id: Int, vararg args: Any) = context.getString(id, *args)
     private fun label(name: String) = hasText(name) or hasContentDescription(name)
@@ -170,6 +172,17 @@ class TerraUiTest {
         ui.waitUntil(10_000) { ui.onAllNodesWithText(start).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    private fun saveProfile() {
+        tap(R.string.lt_save)
+        // The portrait and profile commit asynchronously. The greeting is
+        // visible in the editor even before the saved bot exists.
+        ui.waitUntil(10_000) {
+            ui.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() &&
+                ui.onAllNodesWithContentDescription(title(R.string.ai_manage)).fetchSemanticsNodes().isNotEmpty()
+        }
+        settle()
+    }
+
     private fun createBot() {
         navigate("LittleTerras")
         tap(R.string.lt_new)
@@ -178,7 +191,7 @@ class TerraUiTest {
         type(R.string.lt_bio, bio)
         type(R.string.lt_greeting, "Посмотрим на звёзды?")
         type(R.string.lt_memory, memory)
-        tap(R.string.lt_save)
+        saveProfile()
         present("Посмотрим на звёзды?")
     }
 
@@ -198,13 +211,13 @@ class TerraUiTest {
         present(bio)
         present(memory)
         type(R.string.lt_name, "Вега")
-        tap(R.string.lt_save)
+        saveProfile()
         assertEquals(first.copy(name = "Вега"), bots().single())
         tap(R.string.ai_manage)
         tap(title(R.string.lt_edit, "Вега"))
         tap(R.string.lt_duplicate)
         type(R.string.lt_name, "Луна")
-        tap(R.string.lt_save)
+        saveProfile()
         val duplicate = bots().single { it.id != first.id }
         assertEquals(bio, duplicate.bio)
         assertTrue(duplicate.memory.isBlank())
@@ -220,7 +233,7 @@ class TerraUiTest {
         tap(R.string.ai_manage)
         tap(title(R.string.lt_edit, "Вега"))
         type(R.string.lt_memory, "")
-        tap(R.string.lt_save)
+        saveProfile()
         restart()
         assertTrue(bots().all { it.memory.isBlank() })
     }

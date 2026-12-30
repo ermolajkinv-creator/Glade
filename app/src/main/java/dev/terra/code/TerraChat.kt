@@ -53,6 +53,9 @@ internal fun TerraChat(modifier: Modifier) {
     var preview by remember { mutableStateOf(chosen == BackendChoice.PREVIEW) }
     val transferring = transfer.busy || liteState.busy
     var gpu by remember { mutableStateOf(prefs.getBoolean("gpu", true)) }
+    var liteGpu by remember { mutableStateOf(prefs.getBoolean(LITE_GPU_PREF, true)) }
+    val liteStatus by liteRuntime.state.collectAsStateWithLifecycle()
+    val litePhase = liteStatus.forModel(liteState.revision)
     var nano by remember { mutableStateOf(NanoStatus.CHECKING) }
     var installingNano by remember { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
@@ -123,9 +126,13 @@ internal fun TerraChat(modifier: Modifier) {
     }
     val ready = using == BackendChoice.GGUF || using == BackendChoice.LITE || nano == NanoStatus.READY
     val modelTitle = when {
+        liteState.busy && liteState.message != 0 -> {
+            val label = stringResource(liteState.message)
+            if (liteState.total > 0) "${100L * liteState.bytes / liteState.total}% · $label" else label
+        }
         transferring -> stringResource(R.string.model_copying)
         !ready -> stringResource(R.string.lm_pick)
-        using == BackendChoice.LITE -> liteName
+        using == BackendChoice.LITE -> litePhase.modelLabel(liteName)
         using == BackendChoice.GGUF -> fileName
         preview -> "Gemini Nano · Preview"
         else -> "Gemini Nano · AICore"
@@ -235,7 +242,7 @@ internal fun TerraChat(modifier: Modifier) {
                 val answer = when (engine) {
                     BackendChoice.LITE, BackendChoice.GGUF -> generateGguf(context,
                         if (engine == BackendChoice.LITE) context.liteModel() else context.terraModel(),
-                        gpu, instruction, previous, query) { partial = it }
+                        if (engine == BackendChoice.LITE) liteGpu else gpu, instruction, previous, query) { partial = it }
                     else -> askNano(instruction, previous, query, engine == BackendChoice.PREVIEW)
                 }
                 ensureActive()
@@ -374,7 +381,7 @@ internal fun TerraChat(modifier: Modifier) {
     val page = Modifier.widthIn(max = 744.dp).fillMaxSize()
     if (gallery) {
         Gallery(page, { gallery = false }, { gallery = false; settings = true },
-            { gallery = false; template = "" })
+            { gallery = false; template = "" }, onSelectLite = { gallery = false; selectBackend(BackendChoice.LITE) })
         return
     }
     if (tools) {
@@ -430,7 +437,16 @@ internal fun TerraChat(modifier: Modifier) {
             }
             HorizontalDivider()
             if (local) {
-                LiteManager { selectBackend(BackendChoice.LITE) }
+                LiteManager(backendControls = {
+                    LiteControls(liteGpu, litePhase, change = { enabled ->
+                        if (OverlayLink.generating) context.notifyUser(R.string.lt_wait)
+                        else {
+                            liteGpu = enabled
+                            prefs.edit().putBoolean(LITE_GPU_PREF, enabled).apply()
+                            liteRuntime.reset()
+                        }
+                    }, openGallery = { settings = false; gallery = true })
+                }) { selectBackend(BackendChoice.LITE) }
                 HorizontalDivider()
                 if (hasFile && using != BackendChoice.GGUF) FilledTonalButton(onClick = { selectFile(true) }) {
                     Text(stringResource(R.string.chat_gguf))
@@ -520,7 +536,11 @@ internal fun TerraChat(modifier: Modifier) {
                             }
                         }
                         if (failed || webError != 0) Text(
-                            stringResource(if (webError != 0) webError else R.string.chat_failed),
+                            stringResource(when {
+                                webError != 0 -> webError
+                                using == BackendChoice.LITE && litePhase == LitePhase.FAILED -> R.string.lite_failed_info
+                                else -> R.string.chat_failed
+                            }),
                             modifier = Modifier.fillMaxWidth().padding(6.dp), color = palette.error,
                             style = MaterialTheme.typography.bodyMedium)
                         if (chat.messages.isEmpty() && !busy) {
@@ -558,7 +578,13 @@ internal fun TerraChat(modifier: Modifier) {
                                 }
                             }
                         }
-                        if (transferring) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (transferring) {
+                            val progress = if (liteState.busy) liteState else transfer
+                            if (progress.total > 0) LinearProgressIndicator(
+                                progress = { (progress.bytes.toFloat() / progress.total).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) else LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
                         InputLine(text, { text = it; failed = false; webError = 0 }, busy, compact, space, persona,
                             submit = { send() }, stop = { worker?.cancel() }, hint = stringResource(contextHint),
                             isSearch = search, search = { if (search) search = false else consent = true },

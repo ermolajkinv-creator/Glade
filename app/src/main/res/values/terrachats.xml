@@ -13,8 +13,8 @@
     <string name="chat_loading">Downloading via AICore…</string>
     <string name="chat_check">Check AICore</string>
     <string name="chat_checking">Checking AICore…</string>
-    <string name="chat_abi">GGUF files require 64-bit ARM or x86 Android.</string>
-    <string name="chat_gpu">Try GPU first</string>
+    <string name="chat_abi">LiteRT and GGUF files require 64-bit ARM or x86 Android.</string>
+    <string name="chat_gpu">Try GPU first · GGUF</string>
     <string name="chat_cpu">If Vulkan is unavailable, the model will use the CPU.</string>
     <string name="chat_failed">Could not generate an answer. Check the model and free memory or try a shorter question.</string>
     <string name="chat_generating">Generating…</string>

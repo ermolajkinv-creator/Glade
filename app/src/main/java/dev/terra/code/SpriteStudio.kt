@@ -1,8 +1,6 @@
 package dev.terra.code
 
 import android.graphics.Bitmap
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
@@ -66,31 +64,11 @@ internal fun SpriteStudio(bot: LittleTerra, onStart: () -> Unit, onDismiss: () -
         busy = false
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
-        if (files.isEmpty() || busy) return@rememberLauncherForActivityResult
-        val before = frames
-        val uris = files.distinct().take(SPRITE_LIMIT - before.size)
-        busy = true
-        error = 0
-        scope.launch {
-            try {
-                val added = withContext(Dispatchers.IO) {
-                    uris.mapNotNull { uri ->
-                        ensureActive()
-                        try { importSprite(context, uri) }
-                        catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { null }
-                        catch (_: OutOfMemoryError) { null }
-                    }
-                }
-                if (added.size != files.size) error = R.string.sprite_invalid
-                if (added.isNotEmpty()) {
-                    frames = before + added
-                    selected = before.size
-                    talking = false
-                }
-            } finally { busy = false }
-        }
+    val portrait = rememberPortrait(bot.id)
+    val photos = rememberPhotoActions(true, SPRITE_LIMIT - frames.size, busy, { busy = it }, { error = it }) {
+        selected = frames.size
+        frames = frames + it
+        talking = false
     }
 
     fun save(done: () -> Unit) {
@@ -141,7 +119,7 @@ internal fun SpriteStudio(bot: LittleTerra, onStart: () -> Unit, onDismiss: () -
                     }
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SpritePreview(bot, frames, options, selected, talking)
+                        SpritePreview(bot, frames.ifEmpty { listOfNotNull(portrait) }, options, selected, talking)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = !talking && selected == 0, onClick = {
@@ -185,14 +163,18 @@ internal fun SpriteStudio(bot: LittleTerra, onStart: () -> Unit, onDismiss: () -
                                 }
                             }
                         }
-                        OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy && frames.size < SPRITE_LIMIT,
-                            onClick = {
-                                try { picker.launch(arrayOf("image/*")) }
-                                catch (_: Exception) { error = R.string.sprite_invalid }
-                            }) {
-                            Icon(Icons.Default.Add, null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.sprite_import))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val canAdd = !busy && frames.size < SPRITE_LIMIT
+                            FilledTonalButton(modifier = Modifier.weight(1f), enabled = canAdd,
+                                contentPadding = PaddingValues(8.dp), onClick = photos.camera) {
+                                Text(stringResource(R.string.lt_camera))
+                            }
+                            OutlinedButton(modifier = Modifier.weight(1f), enabled = canAdd,
+                                contentPadding = PaddingValues(8.dp), onClick = photos.gallery) {
+                                Icon(Icons.Default.Add, null)
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.sprite_import))
+                            }
                         }
                         Text(stringResource(R.string.sprite_guide), style = type.bodyMedium, color = color.onSurfaceVariant)
                         HorizontalDivider()

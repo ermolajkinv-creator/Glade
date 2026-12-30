@@ -13,8 +13,8 @@
     <string name="chat_loading">Загрузка через AICore…</string>
     <string name="chat_check">Проверить AICore</string>
     <string name="chat_checking">Проверяю AICore…</string>
-    <string name="chat_abi">Для файлов GGUF нужна 64-битная система ARM или x86.</string>
-    <string name="chat_gpu">Пробовать GPU первым</string>
+    <string name="chat_abi">Для моделей LiteRT и GGUF нужна 64-битная система ARM или x86.</string>
+    <string name="chat_gpu">Пробовать GPU первым · GGUF</string>
     <string name="chat_cpu">Если Vulkan недоступен, модель запустится на CPU.</string>
     <string name="chat_failed">Не удалось получить ответ. Проверь модель и свободную память или попробуй более короткий вопрос.</string>
     <string name="chat_generating">Готовлю ответ…</string>

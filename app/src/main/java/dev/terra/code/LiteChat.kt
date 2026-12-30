@@ -10,6 +10,7 @@ import com.google.ai.edge.litertlm.Message
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
 import java.io.File
+import java.util.concurrent.Executors
 
 internal enum class BackendChoice { NANO, PREVIEW, GGUF, LITE }
 
@@ -25,14 +26,27 @@ internal fun backendChoice(saved: String?, legacyFile: Boolean, hasGguf: Boolean
     }
 }
 
+// A driver may require all calls on the thread that created its GPU context.
+private val liteThread by lazy {
+    Executors.newSingleThreadExecutor { Thread(it, "TerraCode-LiteRT") }.asCoroutineDispatcher()
+}
+
+internal fun liteEngineConfig(file: File, gpu: Boolean, cache: File): EngineConfig {
+    // All imported files have the same local filename. Never reuse compiled
+    // artifacts between CPU/GPU or across a model replacement.
+    val bucket = File(cache, "litert/${file.lastModified()}-${file.length()}/" + if (gpu) "gpu" else "cpu")
+    check(bucket.isDirectory || bucket.mkdirs())
+    return EngineConfig(modelPath = file.absolutePath, backend = if (gpu) Backend.GPU() else Backend.CPU(),
+        maxNumTokens = 4000, cacheDir = bucket.absolutePath)
+}
+
 // Executed only in the private :inference process under the native engine lock.
 // No file path or model URL comes from the incoming Binder payload.
-internal suspend fun Context.liteReply(file: File, roles: List<String>, messages: List<String>,
-                                        update: (String) -> Unit): String {
+internal suspend fun Context.liteReply(file: File, gpu: Boolean, roles: List<String>, messages: List<String>,
+                                        update: (String) -> Unit): String = withContext(liteThread) {
     val job = currentCoroutineContext().job
     require(roles.last() == "user" && roles.size == messages.size)
-    val settings = EngineConfig(modelPath = file.absolutePath, backend = Backend.CPU(),
-        maxNumTokens = 4000, cacheDir = cacheDir.absolutePath)
+    val settings = liteEngineConfig(file, gpu, cacheDir)
     val history = (0 until roles.lastIndex).mapNotNull { i ->
         when (roles[i]) {
             "user" -> Message.user(messages[i])
@@ -50,7 +64,7 @@ internal suspend fun Context.liteReply(file: File, roles: List<String>, messages
             val answer = StringBuilder()
             var last = 0L
             try {
-                conversation.sendMessageAsync(messages.last()).collect { chunk ->
+                conversation.sendMessageStream(messages.last()).collect { chunk ->
                     job.ensureActive()
                     answer.append(chunk.toString())
                     check(answer.length <= 30_000)
@@ -64,7 +78,7 @@ internal suspend fun Context.liteReply(file: File, roles: List<String>, messages
                 runCatching { conversation.cancelProcess() }
                 throw e
             }
-            return answer.toString().also { check(it.isNotBlank()) }
+            answer.toString().also { check(it.isNotBlank()) }
         }
     }
 }

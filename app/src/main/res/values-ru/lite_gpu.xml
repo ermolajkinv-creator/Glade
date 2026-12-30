@@ -1,0 +1,14 @@
+<resources>
+    <string name="lite_catalog">Скачать модели LiteRT</string>
+    <string name="lite_gpu">Ускорение на GPU · LiteRT</string>
+    <string name="lite_gpu_info">Сначала пробуем GPU. Если запуск не удался, попробуем CPU. Первый ответ может занять больше времени.</string>
+    <string name="lite_cpu_info">Только CPU. Для этого нужна совместимая модель, например обычная версия Gemma 4.</string>
+    <string name="lite_open_gpu">Запуск GPU…</string>
+    <string name="lite_open_cpu">Запуск CPU…</string>
+    <string name="lite_retry_cpu">Переход на CPU…</string>
+    <string name="lite_fallback">CPU после сбоя GPU</string>
+    <string name="lite_error">Ошибка LiteRT</string>
+    <string name="lite_fallback_info">Запустить модель на GPU не удалось. До перезапуска приложения для неё выбран CPU.</string>
+    <string name="lite_retry_gpu">Повторить на GPU со следующего запроса</string>
+    <string name="lite_failed_info">Попробуй обычную версию модели без пометки GPU, более короткий запрос или меньшую модель. Проверь свободную оперативную память.</string>
+</resources>

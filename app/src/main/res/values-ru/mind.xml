@@ -34,7 +34,7 @@
     <string name="lm_web_error">Не удалось открыть ссылку</string>
     <string name="lm_lite">Импортировать .litertlm</string>
     <string name="lm_lite_use">Использовать LiteRT</string>
-    <string name="lm_lite_info">Чат на CPU. Выбери совместимую текстовую модель .litertlm. Файл GGUF сохранится.</string>
+    <string name="lm_lite_info">Скачай текстовую модель или выбери файл .litertlm. Файл GGUF сохранится.</string>
     <string name="lm_lite_invalid">Не удалось открыть модель LiteRT. Проверь формат, доступ и свободную память.</string>
     <string name="lm_lite_replace">Установить %1$s? Текущая модель LiteRT будет заменена после проверки.</string>
     <string name="lm_install">Установить</string>

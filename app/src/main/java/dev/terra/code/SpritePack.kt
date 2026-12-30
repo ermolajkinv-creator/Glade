@@ -13,7 +13,7 @@ import java.io.DataOutputStream
 import java.io.File
 
 internal const val SPRITE_LIMIT = 6
-private const val EDGE = 384
+internal const val SPRITE_EDGE = 384
 private const val IMAGE_LIMIT = 16 * 1024 * 1024
 private const val PACK_VERSION = 2
 
@@ -77,7 +77,7 @@ private fun orientation(file: File): Matrix {
 internal fun spriteSample(width: Int, height: Int): Int {
     require(width in 1..32768 && height in 1..32768 && width.toLong() * height <= 128_000_000L)
     var sample = 1
-    while (maxOf(width, height) >= EDGE * sample * 2) sample *= 2
+    while (maxOf(width, height) >= SPRITE_EDGE * sample * 2) sample *= 2
     return sample
 }
 
@@ -108,8 +108,8 @@ internal fun importSprite(context: Context, uri: Uri): Bitmap {
         val matrix = orientation(file)
         val bitmap = requireNotNull(BitmapFactory.decodeFile(file.path, options))
         val longest = maxOf(bitmap.width, bitmap.height)
-        if (longest > EDGE) {
-            val scale = EDGE.toFloat() / longest
+        if (longest > SPRITE_EDGE) {
+            val scale = SPRITE_EDGE.toFloat() / longest
             matrix.postScale(scale, scale)
         }
         val frame = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
@@ -144,7 +144,7 @@ internal fun saveSpriteDraft(context: Context, botId: String, data: SpriteDraft)
         }
         out.writeInt(data.frames.size)
         data.frames.forEach { bitmap ->
-            require(maxOf(bitmap.width, bitmap.height) <= EDGE)
+            require(maxOf(bitmap.width, bitmap.height) <= SPRITE_EDGE)
             val bytes = ByteArrayOutputStream()
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes))
             out.writeInt(bytes.size())
@@ -175,7 +175,7 @@ internal fun readSpriteDraft(context: Context, botId: String): SpriteDraft = syn
                 input.readFully(bytes)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, length, bounds)
-                require(bounds.outWidth in 1..EDGE && bounds.outHeight in 1..EDGE)
+                require(bounds.outWidth in 1..SPRITE_EDGE && bounds.outHeight in 1..SPRITE_EDGE)
                 requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, length))
             }
             SpriteDraft(frames, options)
@@ -186,10 +186,12 @@ internal fun readSpriteDraft(context: Context, botId: String): SpriteDraft = syn
 internal fun loadSpritePack(context: Context, botId: String): SpritePack {
     val data = readSpriteDraft(context, botId)
     with(data.options) {
-        return SpritePack(data.frames.map { spriteRendered(it, this) }, sizeDp, intervalMs, speak, pitch, rate)
+        val frames = data.frames.ifEmpty { listOfNotNull(readPortrait(context, botId)) }
+        return SpritePack(frames.map { spriteRendered(it, this) }, sizeDp, intervalMs, speak, pitch, rate)
     }
 }
 
 internal fun deleteSpritePack(context: Context, botId: String) = synchronized(packLock) {
     storage(context, botId).delete()
+    writePortrait(context, botId, null)
 }

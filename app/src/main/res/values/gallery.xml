@@ -1,14 +1,14 @@
 <resources>
     <string name="gal_chat">Chat models</string>
     <string name="gal_media">Photo and audio</string>
-    <string name="gal_intro">Pick a text model and download it from Hugging Face in your browser. Come back here to import the file from Downloads and chat in TerraCode.</string>
-    <string name="gal_import">Go to .litertlm import</string>
+    <string name="gal_intro">Stay in the catalog until the download finishes to start chatting immediately. If you leave, come back and tap Use LiteRT.</string>
+    <string name="gal_import">From file</string>
     <string name="gal_public">No Hugging Face sign-in needed</string>
-    <string name="gal_sign_in">Gemma 3 · sign-in required</string>
-    <string name="gal_license">Sign in to Hugging Face in your browser and accept the Gemma terms on the model page. Then return to download the file.</string>
-    <string name="gal_access">View Gemma terms</string>
+    <string name="gal_sign_in">Sign-in required</string>
+    <string name="gal_license">Sign in to Hugging Face in your browser and accept the model terms. Download the file and select From file in TerraCode.</string>
+    <string name="gal_access">View terms</string>
     <string name="gal_card">Model page</string>
-    <string name="gal_requirements">Allow space for a second copy of the file during import. Running a model also requires available RAM. Compatibility varies by model and device.</string>
+    <string name="gal_requirements">Chat requires enough free RAM and a compatible device.</string>
     <string name="gal_download">Download</string>
     <string name="gal_external">Gallery requires Android 12 or later. Download models for these tasks in Gallery itself.</string>
     <string name="gal_official">View Gallery on GitHub</string>
@@ -16,4 +16,26 @@
     <string name="gal_audio">Transcribe and translate a recording.</string>
     <string name="gal_video">Describe a scene to locate it on the video timeline.</string>
     <string name="gal_browser_error">Unable to open the link. Check that a browser is installed.</string>
+    <string name="gal_verify">TerraCode checks file size, SHA-256 and model format. Use Wi-Fi for large files and keep TerraCode open until the download finishes.</string>
+    <string name="gal_space">Available on this device · %1$s</string>
+    <string name="gal_replace">After verification the new model replaces %1$s. Your GGUF file stays in place.</string>
+    <string name="gal_loading">Downloading from Hugging Face…</string>
+    <string name="gal_error">Download failed. Check your connection, available storage and access to the model on Hugging Face.</string>
+    <string name="gal_restricted">Hugging Face limited access. Review the terms on the model page and import the file manually.</string>
+    <string name="gal_browser">Use browser</string>
+    <string name="gal_auth">Browser sign-in</string>
+    <string name="gal_link">From link</string>
+    <string name="gal_url">Link to .litertlm</string>
+    <string name="gal_link_help">Paste a file link from huggingface.co without tokens or login information. TerraCode requests file size and SHA-256. Choose trusted authors.</string>
+    <string name="gal_check">Check</string>
+    <string name="gal_link_invalid">Use an HTTPS link to a .litertlm file on huggingface.co.</string>
+    <string name="gal_link_error">Could not verify this file. Check the URL and model access.</string>
+    <string name="gal_gpu">Optimized for GPU</string>
+    <string name="gal_gpu_hint">For compatible GPUs. Enable acceleration in model settings. If loading fails, try the full version.</string>
+    <string name="gal_full">Full version</string>
+    <string name="gal_coder">Coding</string>
+    <string name="gal_small">Compact</string>
+    <string name="gal_lite">Chat · LiteRT</string>
+    <string name="gal_bad_size">The file size did not match. The download was discarded and your current model was kept.</string>
+    <string name="gal_bad_hash">The SHA-256 hash did not match Hugging Face. The file was discarded and your current model was kept.</string>
 </resources>

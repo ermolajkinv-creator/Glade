@@ -1,0 +1,10 @@
+<resources>
+    <string name="lt_camera">Camera</string>
+    <string name="lt_gallery">Gallery</string>
+    <string name="lt_camera_error">Couldn’t open the camera. Choose a picture from your gallery.</string>
+    <string name="lt_portrait">Character photo</string>
+    <string name="lt_portrait_remove">Remove photo</string>
+    <string name="lt_portrait_invalid">Couldn’t open this photo. Try another image up to 16 MB.</string>
+    <string name="lt_portrait_error">Couldn’t save this photo. Check available storage and try again.</string>
+    <string name="lt_portrait_hint">This photo appears in chat and on screen when the character has no animation frames.</string>
+</resources>

@@ -83,6 +83,7 @@ internal suspend fun checkNano(download: Boolean = false, preview: Boolean = fal
 
 // Ported from TerraOne ChatInference.askNano. AICore revisions differ in support
 // for system instructions and token accounting. No cloud API or key is involved.
+@OptIn(com.google.mlkit.genai.common.ExperimentalGenAiApi::class)
 internal suspend fun askNano(instruction: String, previous: List<Pair<Boolean, String>>, prompt: String, preview: Boolean = false): String =
     withContext(Dispatchers.IO) {
         val client = nanoClient(preview)

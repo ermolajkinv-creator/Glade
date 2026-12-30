@@ -1,7 +1,7 @@
 plugins {
-    id("com.android.application") version "8.10.1"
-    id("org.jetbrains.kotlin.android") version "2.2.21"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
+    id("com.android.application") version "9.2.1"
+    id("org.jetbrains.kotlin.android") version "2.4.0"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.0"
 }
 
 android {
@@ -12,8 +12,8 @@ android {
         applicationId = "dev.terra.code"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.3.0"
+        versionCode = 4
+        versionName = "1.4.0"
     }
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
@@ -41,7 +41,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.window:window:1.3.0")
     implementation("com.google.mlkit:genai-prompt:1.0.0")
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
@@ -61,7 +61,7 @@ if (providers.gradleProperty("uiTests").isPresent) {
     }
     dependencies {
         testImplementation("androidx.compose.ui:ui-test-junit4")
-        testImplementation("org.robolectric:robolectric:4.14.1")
+        testImplementation("org.robolectric:robolectric:4.16.1")
         debugImplementation("androidx.compose.ui:ui-test-manifest")
     }
 }

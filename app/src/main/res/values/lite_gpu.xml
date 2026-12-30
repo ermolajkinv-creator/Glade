@@ -1,0 +1,14 @@
+<resources>
+    <string name="lite_catalog">Download LiteRT models</string>
+    <string name="lite_gpu">GPU acceleration · LiteRT</string>
+    <string name="lite_gpu_info">Try GPU first, then CPU if startup fails. The first reply can take longer.</string>
+    <string name="lite_cpu_info">CPU only. Choose a compatible model such as the standard Gemma 4 file.</string>
+    <string name="lite_open_gpu">Starting GPU…</string>
+    <string name="lite_open_cpu">Starting CPU…</string>
+    <string name="lite_retry_cpu">Switching to CPU…</string>
+    <string name="lite_fallback">CPU after GPU failure</string>
+    <string name="lite_error">LiteRT error</string>
+    <string name="lite_fallback_info">This model could not start on GPU. Using CPU for this model until the app restarts.</string>
+    <string name="lite_retry_gpu">Retry GPU on the next message</string>
+    <string name="lite_failed_info">Try the standard model without the GPU suffix, a shorter prompt or a smaller model. Check available RAM.</string>
+</resources>

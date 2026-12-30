@@ -1,10 +1,10 @@
 # TerraCode
 
-[Скачать для Android · Download APK](https://github.com/ermolajkinv-creator/Glade/releases/tag/terracode-v1.3.0) · [English](#english) · [GPL-3.0-only](LICENSE)
+[Скачать для Android · Download APK](https://github.com/ermolajkinv-creator/Glade/releases/tag/terracode-v1.4.0) · [English](#english) · [GPL-3.0-only](LICENSE)
 
 Личный помощник для Android 8+. Устанавливается рядом с TerraK и TerraOne, открывается своей иконкой и оставляет рабочий стол без изменений. Приложение хранит переписки, настройки и модель в собственном каталоге. Данные из лаунчера автоматически не переносятся.
 
-## TerraCode 1.3.0
+## TerraCode 1.4.0
 
 <img src="docs/fold.png" width="600" alt="Новый чат TerraCode на развёрнутом Fold">
 
@@ -15,7 +15,7 @@
 - **Диалог**. Укажи тему, текст или ошибку в одном из четырёх пресетов. Кнопка **Вставить в чат** добавит задание к черновику для проверки перед отправкой. В разделе **Все пресеты** доступны 12 задач и свои стили. Набери `/` для подсказок.
 - **Правила чата**. Нажми значок карандаша под сообщением. Выбери готовую инструкцию или задай свою. Правило привязано к этому диалогу, его можно сменить в любое время. Настройки применяются и к ответам персонажа в плавающем окне.
 - **Поиск**. В режиме «Диалог» включи поиск на один запрос. После подтверждения и отправки вопрос длиной до 256 символов получат Википедия и Mwmbl. Они не получают историю, инструкции и данные персонажа. TerraCode передаёт найденные фрагменты локальной модели и показывает до трёх ссылок под ответом. Проверь вывод по ссылкам, особенно если источники расходятся. При ошибке черновик остаётся. Повторно включи поиск, чтобы повторить запрос к источникам.
-- **Каталог Gallery**. Здесь 12 вариантов. Среди них [Gemma 4 E4B IT](https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm) (3,49 ГБ) и [Gemma 4 E2B IT](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) (2,48 ГБ). Выбери текстовую модель и открой загрузку в браузере. Для некоторых моделей потребуется принять условия на Hugging Face. Затем вернись к импорту в TerraCode. Для изображений и звука в каталоге есть переход к отдельному приложению Google AI Edge Gallery.
+- **Каталог Gallery** загружает открытые модели LiteRT-LM с Hugging Face прямо в TerraCode. В списке есть [Gemma 4 E4B IT](https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm), [Gemma 4 E2B IT](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm), Qwen, Phi и другие модели. Открытый файл `.litertlm` можно добавить по ссылке. Для моделей с ограниченным доступом прими условия в браузере и импортируй файл. Раздел «Фото и звук» ведёт в отдельное приложение Google AI Edge Gallery.
 
 <p>
 <img src="docs/chat.png" width="30%" alt="Экран телефона">
@@ -24,6 +24,20 @@
 </p>
 
 [Пример переписки](docs/conversation.png) · [Чат с персонажем](docs/littleterras.png)
+
+## Как запустить Gemma 4 на GPU
+
+1. На Android с ARM64 или x86_64 нажми на название модели под заголовком чата. В разделе LiteRT по умолчанию включено **Ускорение на GPU · LiteRT**. Для GGUF есть отдельный переключатель.
+2. Нажми **Скачать модели LiteRT → Для чата**. Для первого запуска выбери полную **Gemma 4 E2B IT** (2,48 ГБ) или **E4B IT** (3,49 ГБ). Полная версия позволяет попробовать оба режима. Варианты с пометкой **GPU** (2,39 и 3,36 ГБ) требуют совместимого устройства и могут не запуститься на CPU.
+3. Проверь имя и размер, подтверди загрузку и оставь каталог открытым. Приложение сверяет размер и SHA-256, проверяет структуру файла и только затем заменяет прежнюю модель. До завершения нужны место под новый файл и запас для работы приложения. Загрузку можно отменить. Если ты вышел из каталога, после завершения выбери **Использовать LiteRT** в настройках модели.
+4. Задай короткий вопрос. При первом запуске подготовка GPU может занять время. Метка в шапке показывает запуск, затем режим ответа. Если GPU не смог начать ответ, TerraCode один раз попробует CPU. После успешного перехода этот режим сохранится до перезапуска, смены файла или ручного повтора GPU. При отмене и после начала вывода приложение не повторяет вопрос.
+5. Если модель не запускается, попробуй меньший файл или выключи ускорение для полной версии. Совместимость и скорость зависят от драйвера, формата весов и доступной оперативной памяти.
+
+<p>
+<img src="docs/gallery.png" width="30%" alt="Загрузка Gemma 4 и других моделей">
+<img src="docs/gemma.png" width="30%" alt="Подтверждение загрузки и размер модели">
+<img src="docs/portrait.png" width="30%" alt="Камера и галерея для персонажа">
+</p>
 
 ## LittleTerras и редактор
 
@@ -36,7 +50,8 @@
 ### Персонаж поверх других приложений
 
 1. В **LittleTerras** создай бота или выбери готовый образ и сохрани его. Опиши характер, биографию и манеру речи. В **Память обо мне** можно записать факты о себе. Этот текст добавляется в каждый запрос только выбранного бота. При копировании бота поле очищается. Удали запись из поля, чтобы исключить её из новых инструкций. Ранее отправленные сообщения останутся в истории.
-2. Коснись **На экран → Добавить фото**. Выбери до шести изображений по 16 МБ каждое. Приложение хранит уменьшенные копии с длинной стороной до 384 пикселей. Первый кадр виден в покое. Добавь второй кадр с открытым ртом или другой позой и включи предпросмотр **Речь**. Во время ответа кадры повторяются по кругу. С одной фотографией изображение статично. Без фото останется аватар.
+   - В редакторе нажми **Камера** или **Галерея**, затем сохрани персонажа. Портрет появится в списке и переписке, а при отсутствии анимации ещё и в плавающем окне. **Убрать фото** возвращает эмодзи. Фотографии хранятся локально и не добавляются в текст запроса.
+2. Коснись **На экран → Камера** или **Добавить фото**. Выбери до шести изображений по 16 МБ каждое. Приложение хранит уменьшенные копии с длинной стороной до 384 пикселей. Первый кадр виден в покое. Добавь второй кадр с открытым ртом или другой позой и включи предпросмотр **Речь**. Во время ответа кадры повторяются по кругу. С одной фотографией изображение статично. Без фото останется аватар.
 3. Для съёмки на зелёном фоне включи **Убрать зелёный фон** и подбери порог. Зелёная одежда тоже может стать прозрачной. Для прозрачных PNG фильтр можно оставить выключенным. Расставь кадры стрелками, задай размер и длительность кадра.
 4. Включи озвучку и послушай приветствие. Высота и темп настраиваются отдельно для каждого персонажа. Для речи нужен офлайн-голос подходящего языка в настройках синтеза речи Android. Без него можно читать текст. Анимация передаёт факт речи без покадровой синхронизации с фонемами.
 5. Нажми **Показать поверх приложений** и разреши Android показ поверх окон. На Android 13 и новее приложение также может запросить уведомления. Перетащи персонажа или нажми на него, чтобы открыть окно вопроса. Введи вопрос и нажми стрелку. Реплика сохраняется в текущем чате бота. В окне доступны повторная озвучка, остановка, сворачивание и закрытие. Убрать персонажа можно и через уведомление.
@@ -58,7 +73,7 @@
 3. На устройствах ARM64 и x86_64 можно нажать **Скачать Qwen · 491 МБ**. Дождись завершения загрузки и проверки, затем нажми **К чату**. После установки Qwen отвечает без интернета. В меню моделей также можно импортировать один совместимый файл GGUF v2/v3 из доверенного источника.
 4. Для GGUF на ARM64 доступен режим «Пробовать GPU первым» с переходом на CPU при недоступности Vulkan. Скорость и возможность загрузки зависят от оперативной памяти и драйвера.
 
-5. Для LiteRT на ARM64 или x86_64 выбери **Импортировать .litertlm**, укажи совместимый файл текстовой модели, подтверди и нажми **Использовать LiteRT**. Подготовь место для локальной копии. Модель работает на CPU с бюджетом 4000 токенов. Возможность запуска зависит от формата, версии движка и доступной памяти. Крупные модели на некоторых телефонах могут не загрузиться.
+5. Если у тебя уже есть файл, выбери **Импортировать .litertlm** и затем **Использовать LiteRT**. Для локальной копии требуется свободное место. На текст, историю и ответ вместе отводится до 4000 токенов. [Как скачать модель и настроить GPU](#как-запустить-gemma-4-на-gpu).
 6. В разделе GGUF открой **Каталог Hugging Face**. Введи название публичной модели или ссылку на отдельный файл. Выбери вариант с подходящим размером и проверь замену. В сеть уходят поисковый запрос каталога и обращения за файлами. Диалоги остаются на устройстве.
 
 Для загрузки [Qwen2.5 0.5B Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) используется Hugging Face. Приложение сверяет размер и SHA-256. Хранятся отдельно одна модель GGUF и одна LiteRT. Замена действует только внутри выбранного формата. Маленькая модель может ошибаться в коде и путать факты о персонаже и собеседнике.
@@ -81,13 +96,13 @@
 
 TerraCode is a standalone Android 8+ app with its own icon and storage. It leaves the home screen unchanged. No launcher, account or API key is required. ChatGPT and Codex accounts are not connected.
 
-### Version 1.3.0
+### Version 1.4.0
 
 The monochrome chat follows the Android theme. Windows at least 640 dp wide show persistent navigation and recent threads. On smaller screens use the menu button or swipe from the left. Choose a starter or browse all twelve prompt templates. Insert a task into the draft, use a slash command to switch modes or tap the pencil to set a rule for one thread.
 
-Web search is off by default. After you opt in for a single question, Wikipedia and Mwmbl receive the query only, up to 256 characters. The on-device model reads excerpts and you can open up to three sources. Verify important claims. Searching for models also uses the network. The Gallery catalog links to LiteRT downloads. Multimedia tasks require the separate Google AI Edge Gallery application.
+Web search is off by default. After you opt in for a single question, Wikipedia and Mwmbl receive the query only, up to 256 characters. The on-device model reads excerpts and you can open up to three sources. Verify important claims. Searching for models also uses the network. In Gallery, select a public LiteRT-LM file or paste a Hugging Face file link. Confirm and keep Gallery open until verification completes. The app checks the size, SHA-256 and model structure before replacing the current LiteRT file. Cancel to keep the old model. For gated models, accept the license in a browser and import your download. Multimedia tasks require the separate Google AI Edge Gallery application.
 
-Tap the conversation header to check Gemini Nano through AICore or try its optional Preview channel. Import one compatible LiteRT-LM text model for CPU chat with a 4,000-token budget. This file is separate from the GGUF slot. Model compatibility and RAM requirements vary by device. The Hugging Face catalog accepts a search term or a direct link to a public GGUF. On ARM64 or x86_64 you can also download the verified 491 MB Qwen model or import one compatible, trusted GGUF v2/v3 file. The APK does not contain model weights. Replies run locally. Device speech recognition may use the network.
+Tap the conversation header to check Gemini Nano through AICore or try its optional Preview channel. Choose **Download LiteRT models** or import a compatible text model. The context budget is 4,000 tokens. GPU acceleration for LiteRT is enabled by default, including LittleTerras. Try the standard Gemma 4 E2B (2.48 GB) or E4B (3.49 GB) first. Watch the header when sending a prompt. If GPU startup fails before output, the app tries CPU once and remembers a successful fallback for that model until you retry GPU or restart. GPU-specific files may require a compatible driver. This file is separate from the GGUF slot. Model compatibility and RAM requirements vary by device. The Hugging Face catalog accepts a search term or a direct link to a public GGUF. On ARM64 or x86_64 you can also download the verified 491 MB Qwen model or import one compatible, trusted GGUF v2/v3 file. The APK does not contain model weights. Replies run locally. Device speech recognition may use the network.
 
 - **Chat** includes multiple threads, custom instructions, editable questions and regeneration.
 - **Code** stores a snippet per conversation. Ask for an explanation, fix, improvement or completion. Review a proposed fenced code block before applying it, or undo the last edit. The editor cannot execute code or access repositories. It stores 12,000 characters and accepts up to 2,048 characters per request including code.
@@ -96,13 +111,13 @@ Tap the conversation header to check Gemini Nano through AICore or try its optio
 
 ### Version 1.1.0
 
-Open **LittleTerras → On screen**. Add up to six photos, remove green if needed, then adjust the size, frame duration and offline voice. The first frame is the idle pose. Other frames loop with it while speaking. You can also use a transparent PNG or keep the avatar. Tap **Show over other apps** to request Android overlay access. Drag to move, tap to ask, and close from the panel or notification. One character can be visible at a time. No screen reading or background microphone is used. Offline speech depends on the system voices installed for your language.
+Use **Camera** or **Gallery** in the character editor, then save. The portrait appears in chats, the character list and the floating overlay when no animation is configured. Photos stay local and are excluded from model prompts. Open **LittleTerras → On screen**. Capture or import up to six frames, remove green if needed, then adjust the size, frame duration and offline voice. The first frame is the idle pose. Other frames loop with it while speaking. You can also use a transparent PNG or keep the avatar. Tap **Show over other apps** to request Android overlay access. Drag to move, tap to ask, and close from the panel or notification. One character can be visible at a time. No screen reading or background microphone is used. Offline speech depends on the system voices installed for your language.
 
 Each character has a bio and editable facts about you. Chats support full-text search, pinning, renaming and Markdown export. The editor adds UTF-8 import/export, literal find and replace, sending a selection, and reviewing edits to a manually selected range.
 
 ## Build and attribution
 
-Use JDK 17, Android SDK 35 and the supplied Gradle wrapper. LiteRT-LM comes from the official Google Maven repository. This app bundles no model weights.
+Use JDK 25, Android SDK 35, Build Tools 36.0.0 and the supplied Gradle 9.4.1 wrapper. The JVM tests load the Java 25 classes from LiteRT-LM 0.21.0. Google Maven supplies the LiteRT CPU and GPU runtimes. This app bundles no model weights.
 
 ```sh
 git clone --branch terracode --single-branch https://github.com/ermolajkinv-creator/Glade.git TerraCode
