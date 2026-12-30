@@ -55,10 +55,16 @@ internal fun <T> List<T>.matching(query: String, label: (T) -> String): List<T> 
 }
 
 class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
+    // Open both files before reading them. The very first frame should use the
+    // saved icon size, wallpaper and favorites, including after Activity recreation.
     private val layout = app.getSharedPreferences("workspace", Context.MODE_PRIVATE)
-    private val mutable = MutableStateFlow(LauncherState(desktop = Desktop.decode(layout.getString("layout", null))))
+    private val prefs = app.getSharedPreferences("dock", Context.MODE_PRIVATE)
+    private val mutable = MutableStateFlow(LauncherState(
+        desktop = Desktop.decode(layout.getString("layout", null)),
+        slots = List(SLOT_COUNT) { prefs.getString("slot$it", null) },
+        appearance = Appearance.decode(prefs.getString("appearance", null))
+    ))
     internal val state = mutable.asStateFlow()
-    private val prefs by lazy { app.getSharedPreferences("dock", Context.MODE_PRIVATE) }
     private data class IconKey(val entry: AppEntry, val pixels: Int, val ink: Int?, val paper: Int)
     private val icons = object : LruCache<IconKey, ImageBitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: IconKey, value: ImageBitmap) = value.width * value.height * 4
@@ -95,11 +101,6 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     init {
-        viewModelScope.launch(storage) {
-            val slots = List(SLOT_COUNT) { prefs.getString("slot$it", null) }
-            val appearance = Appearance.decode(prefs.getString("appearance", null))
-            mutable.update { it.copy(slots = slots, appearance = appearance) }
-        }
         // Older versions can return the sticky snapshot without delivering it
         // to the private receiver until the battery level changes.
         val snapshot = register(IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -175,21 +176,20 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    @androidx.annotation.MainThread
     fun setFavorite(slot: Int, entry: AppEntry?) {
-        viewModelScope.launch(storage) {
-            val slots = mutable.value.slots.assign(slot, entry?.id)
-            prefs.edit {
-                slots.forEachIndexed { index, id -> putString("slot$index", id) }
-            }
-            mutable.update { it.copy(slots = slots) }
+        val slots = mutable.value.slots.assign(slot, entry?.id)
+        prefs.edit {
+            slots.forEachIndexed { index, id -> putString("slot$index", id) }
         }
+        mutable.update { it.copy(slots = slots) }
     }
 
+    @androidx.annotation.MainThread
     internal fun applyAppearance(appearance: Appearance) {
-        viewModelScope.launch(storage) {
-            prefs.edit { putString("appearance", appearance.encode()) }
-            mutable.update { it.copy(appearance = appearance) }
-        }
+        // SharedPreferences.apply publishes in memory now and writes to disk asynchronously.
+        prefs.edit { putString("appearance", appearance.encode()) }
+        mutable.update { it.copy(appearance = appearance) }
     }
 
     internal suspend fun icon(entry: AppEntry, ink: Int?, paper: Int, rasterDp: Int): ImageBitmap? {
