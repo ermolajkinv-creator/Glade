@@ -93,7 +93,7 @@ internal fun FolderDialog(state: LauncherState, model: LauncherViewModel, cell: 
                     contentPadding = PaddingValues(vertical = 8.dp)) {
                     items(item.apps, key = { it }) { id ->
                         val entry = byId[id]
-                        val label = entry?.label ?: id.substringBefore('/')
+                        val label = entry?.caption(state.edits) ?: id.substringBefore('/')
                         var menu by remember { mutableStateOf(false) }
                         Box(Modifier.animateItem()) {
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
@@ -111,6 +111,7 @@ internal fun FolderDialog(state: LauncherState, model: LauncherViewModel, cell: 
                                     style = MaterialTheme.typography.labelMedium, fontSize = style.labelSize.sp)
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                if (entry != null) IconEditAction(id) { menu = false }
                                 DropdownMenuItem(text = { Text(stringResource(R.string.extract)) }, onClick = {
                                     menu = false
                                     val at = state.desktop.freeCell()

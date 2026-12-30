@@ -131,10 +131,16 @@ internal fun StyleSheet(state: LauncherState, model: LauncherViewModel, dismiss:
                             StudioPage.ICONS -> {
                                 NumberSlider(R.string.size, draft.size, 40..MAX_ICON_DP, 4,
                                     stringResource(R.string.size_value, draft.size)) { edit(draft.copy(size = it)) }
+                                Toggle(R.string.studio_glass, draft.glassIcons) { edit(draft.copy(glassIcons = it)) }
+                                if (draft.motion != Motion.OFF) {
+                                    Toggle(R.string.studio_bounce, draft.iconBounce) { edit(draft.copy(iconBounce = it)) }
+                                } else Hint(R.string.studio_no_bounce)
                                 ShapeOptions(draft, ::edit)
                                 Toggle(R.string.labels, draft.labels) { edit(draft.copy(labels = it)) }
-                                if (draft.labels) NumberSlider(R.string.studio_fonts, draft.labelSize, 10..16,
-                                    unit = "${draft.labelSize} sp") { edit(draft.copy(labelSize = it)) }
+                                if (draft.labels || draft.drawerLabels || draft.drawerList) {
+                                    NumberSlider(R.string.studio_fonts, draft.labelSize, 10..16,
+                                        unit = "${draft.labelSize} sp") { edit(draft.copy(labelSize = it)) }
+                                }
                                 HorizontalDivider()
                                 Toggle(R.string.themed, draft.themed) { edit(draft.copy(themed = it)) }
                                 Section(R.string.color)
@@ -251,9 +257,21 @@ private fun Columns(label: Int, selected: Int, choices: List<Int>, change: (Int)
 @Composable
 private fun GridOptions(draft: Appearance, edit: (Appearance) -> Unit) {
     Columns(R.string.studio_homescreen, draft.columns, listOf(0, 3, 4, 5, 6)) { edit(draft.copy(columns = it)) }
-    Columns(R.string.studio_drawer, draft.drawerColumns, listOf(0, 3, 4, 5, 6, 7, 8)) { edit(draft.copy(drawerColumns = it)) }
     Columns(R.string.studio_folder, draft.folderColumns, listOf(2, 3, 4)) { edit(draft.copy(folderColumns = it)) }
     Hint(R.string.columns_note)
+    HorizontalDivider(Modifier.padding(top = 12.dp))
+    Choices(R.string.studio_drawer_mode, draft.drawerList,
+        listOf(false to R.string.studio_tiles, true to R.string.studio_list)) {
+        edit(draft.copy(drawerList = it))
+    }
+    if (draft.drawerList) {
+        Hint(R.string.studio_list_tip)
+    } else {
+        Columns(R.string.studio_drawer, draft.drawerColumns, listOf(0, 3, 4, 5, 6, 7, 8)) {
+            edit(draft.copy(drawerColumns = it))
+        }
+        Toggle(R.string.studio_drawer_labels, draft.drawerLabels) { edit(draft.copy(drawerLabels = it)) }
+    }
     HorizontalDivider(Modifier.padding(top = 12.dp))
     Columns(R.string.studio_dock, draft.dockCount, listOf(3, 4, 5, 6)) { edit(draft.copy(dockCount = it)) }
     Toggle(R.string.studio_search, draft.search) { edit(draft.copy(search = it)) }
@@ -273,7 +291,7 @@ private fun GridOptions(draft: Appearance, edit: (Appearance) -> Unit) {
 private fun GestureOptions(draft: Appearance, edit: (Appearance) -> Unit) {
     val actions = listOf(HomeAction.NONE to R.string.studio_none, HomeAction.STYLE to R.string.studio_style,
         HomeAction.APPS to R.string.studio_apps, HomeAction.WIDGETS to R.string.studio_widgets,
-        HomeAction.SETTINGS to R.string.studio_settings)
+        HomeAction.SEARCH to R.string.studio_action_search, HomeAction.SETTINGS to R.string.studio_settings)
     Hint(R.string.studio_empty)
     Choices(R.string.studio_pull, draft.swipeDown, actions) { edit(draft.copy(swipeDown = it)) }
     Choices(R.string.studio_twice, draft.doubleTap, actions) { edit(draft.copy(doubleTap = it)) }
@@ -297,36 +315,98 @@ private fun FoldOptions(draft: Appearance, edit: (Appearance) -> Unit) {
     if (draft.fold != FoldMode.SINGLE) {
         Toggle(R.string.studio_swap, draft.swapPanes) { edit(draft.copy(swapPanes = it)) }
     }
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)
+        .background(colors.surfaceContainer, RoundedCornerShape(24.dp)).padding(16.dp)) {
+        Text(stringResource(R.string.studio_inner), style = MaterialTheme.typography.titleMedium,
+            color = colors.onSurface)
+        Spacer(Modifier.height(6.dp))
+        Hint(R.string.studio_fold_tip)
+        val automatic = draft.autoInnerSize()
+        Toggle(R.string.studio_inner_custom, draft.innerSize != 0) { custom ->
+            val start = (automatic / 4f).roundToInt() * 4
+            edit(draft.copy(innerSize = if (custom) start else 0))
+        }
+        if (draft.innerSize == 0) {
+            Text(stringResource(R.string.studio_inner_auto_size, automatic),
+                style = MaterialTheme.typography.bodySmall, color = colors.primary)
+        } else {
+            NumberSlider(R.string.studio_inner_size, draft.innerSize, 40..MAX_ICON_DP, 4,
+                stringResource(R.string.size_value, draft.innerSize)) { edit(draft.copy(innerSize = it)) }
+        }
+        val choices = listOf(0, 4, 5, 6, 7, 8, 9, 10)
+        Columns(R.string.studio_inner_home, draft.innerColumns, choices) { edit(draft.copy(innerColumns = it)) }
+        if (draft.drawerList) {
+            Hint(R.string.studio_list_tip)
+        } else {
+            Columns(R.string.studio_inner_drawer, draft.innerDrawerColumns, choices) {
+                edit(draft.copy(innerDrawerColumns = it))
+            }
+        }
+    }
+    Hint(R.string.studio_shared_tip)
 }
 
 @Composable
 private fun FoldPreview(style: Appearance) {
-    val split = style.fold != FoldMode.SINGLE
+    // Show the cover next to a fully open device, even when editing on a narrow phone.
+    val inner = style.forDisplay(true)
+    Row(Modifier.widthIn(max = 380.dp).fillMaxWidth()
+        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(22.dp))
+        .padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        FoldSample(style, false, Modifier.weight(1f))
+        FoldSample(inner, true, Modifier.weight(1.7f))
+    }
+}
+
+@Composable
+private fun FoldSample(style: Appearance, inner: Boolean, modifier: Modifier) {
+    val split = inner && style.fold == FoldMode.DUAL
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.widthIn(max = 380.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
-        .background(colors.surfaceContainerHigh).bloomBackdrop(style.backdrop, style.backdrop.colors())
-        .padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(if (split) 2 else 1) { pane ->
-            val apps = split && (pane == 0) == style.swapPanes
-            Column(Modifier.weight(1f).background(colors.surface.copy(alpha = .9f), RoundedCornerShape(16.dp))
-                .padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (apps || !split) {
-                    repeat(2) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            repeat(4) { Box(Modifier.size(12.dp).background(colors.primary, style.iconShape())) }
-                        }
+    val swatch = style.backdrop.colors()
+    val ink = if (style.backdrop == Backdrop.SYSTEM) colors.primary else swatch.ink
+    val frame = RoundedCornerShape(12.dp)
+    // Keep the relative icon sizes and previews readable at high grid densities.
+    val width = if (inner && !split) 720 else 360
+    val count = style.fitted(width).columns
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.widthIn(max = if (inner) 168.dp else 82.dp).fillMaxWidth().height(64.dp)
+            .clip(frame).background(colors.surfaceContainerHighest)
+            .bloomBackdrop(style.backdrop, swatch).border(1.dp, colors.outlineVariant, frame)
+            .padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(if (split) 2 else 1) { pane ->
+                val widgets = split && (pane == 1) == style.swapPanes
+                if (widgets) {
+                    Column(Modifier.weight(1f).fillMaxHeight().background(ink.copy(alpha = .14f),
+                        RoundedCornerShape(7.dp)).padding(5.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+                        Box(Modifier.fillMaxWidth(.7f).height(5.dp).background(ink, CircleShape))
+                        Box(Modifier.fillMaxWidth().height(24.dp).background(ink.copy(alpha = .52f),
+                            RoundedCornerShape(5.dp)))
                     }
                 } else {
-                    Box(Modifier.width(56.dp).height(30.dp).background(colors.primary, RoundedCornerShape(8.dp)))
+                    Column(Modifier.weight(1f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
+                        repeat(2) {
+                            Row(Modifier.fillMaxWidth()) {
+                                repeat(count) {
+                                    Box(Modifier.weight(1f).height(16.dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.sizeIn(maxWidth = (style.size / 6f).dp,
+                                            maxHeight = (style.size / 6f).dp).aspectRatio(1f)
+                                            .background(ink, style.iconShape()))
+                                    }
+                                }
+                            }
+                        }
+                        if (style.search) Box(Modifier.fillMaxWidth(.94f).height(6.dp)
+                            .background(ink.copy(alpha = .52f), CircleShape))
+                    }
                 }
-                Text(stringResource(when {
-                    !split -> R.string.studio_single
-                    apps -> R.string.studio_apps_dock
-                    else -> R.string.studio_widgets
-                }), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        Text(stringResource(if (inner) R.string.studio_open else R.string.studio_cover),
+            style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

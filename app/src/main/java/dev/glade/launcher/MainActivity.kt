@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -90,98 +91,137 @@ class MainActivity : ComponentActivity() {
         picking = savedInstanceState?.getBoolean("picking") ?: false
         folder = savedInstanceState?.getInt("folder", -1) ?: -1
         setContent {
-            val state by model.state.collectAsStateWithLifecycle()
-            val drag = remember(reset) { DesktopDrag() }
-            val focus = LocalFocusManager.current
-            var concealed by remember { mutableStateOf(false) }
-            val keyboard = LocalSoftwareKeyboardController.current
-            LaunchedEffect(drag.moving) {
-                if (drag.moving) {
-                    if (drawer) concealed = true
-                    focus.clearFocus()
-                    keyboard?.hide()
-                }
-            }
-            fun show(target: Int) {
-                searching = false
-                slot = target
-                concealed = false
-                drawer = true
-            }
-            fun add(entry: AppEntry, group: Int? = null) {
-                val home = state.desktop
-                when {
-                    group != null && group in home.cells -> {
-                        if (!model.editDesktop { it.place(entry.id, group) }) notifyUser(R.string.already_here)
-                        else folder = group
-                    }
-                    home.indexOf(entry.id) != null -> notifyUser(R.string.already_here)
-                    home.freeCell() == null -> notifyUser(R.string.no_space)
-                    else -> model.editDesktop { it.place(entry.id, home.freeCell()!!) }
-                }
-                drawer = false
-            }
-            drag.onDrop = { held, target ->
-                if (target != null) {
-                    model.editDesktop { it.place(held.key, target, held.folder) }
-                } else if (held.source == null && state.desktop.indexOf(held.key) == null) {
-                    val vacant = state.desktop.freeCell()
-                    if (vacant == null) notifyUser(R.string.no_space)
-                    else model.editDesktop { it.place(held.key, vacant) }
-                }
-                if (drawer) concealed = true
-                drawer = false
-            }
-            drag.onCancel = { concealed = false }
-            GladeTheme(state.appearance) {
-                BackHandler(enabled = isHome || drawer || drag.moving) {
-                    if (drag.moving) drag.cancel() else drawer = false
-                }
-                FoldWindow(this@MainActivity, state.appearance) {
-                    val areas = LocalSplit.current
-                    val motion = state.appearance.motion
-                    Workspace(state, model, drag, widgets, widgetAdded,
-                        editStyle = { styling = true }, pickWidget = { picking = true },
-                        show = ::show, search = { show(ALL_APPS); searching = true }, openFolder = { folder = it })
-                    // Keep the initiating pointer target mounted until the gesture ends.
-                    // A second Dialog window would cancel the pointer as the drawer closes.
-                    if (areas.info != null && drawer && !concealed) {
-                        Box(Modifier.fillMaxSize().background(Color.Black.copy(.14f))
-                            .clickable { drawer = false })
-                    }
-                    AnimatedVisibility(
-                        visible = drawer,
-                        modifier = Modifier.fillMaxSize().pane(areas.apps)
-                            .graphicsLayer { alpha = if (concealed) 0f else 1f },
-                        enter = when (motion) {
-                            Motion.OFF -> EnterTransition.None
-                            Motion.FAST -> fadeIn(tween(100)) + slideInVertically(tween(140)) { it / 6 }
-                            Motion.STANDARD -> fadeIn(tween(170)) + slideInVertically(spring(.88f, 390f)) { it / 2 }
-                        },
-                        exit = if (motion == Motion.OFF) ExitTransition.None else
-                            fadeOut(tween(motion.duration(150))) + slideOutVertically(tween(motion.duration(200))) { it / 4 }
-                    ) {
-                        Drawer(state, model, drag, slot, searching, dismiss = { drawer = false },
-                            pin = { add(it) }) { entry ->
-                            when {
-                                slot >= 0 -> model.setFavorite(slot, entry)
-                                entry == null -> Unit
-                                slot == ALL_APPS -> launchApp(entry, model)
-                                slot == ADD_HOME -> add(entry)
-                                else -> add(entry, -3 - slot)
-                            }
-                            drawer = false
+            val base by model.state.collectAsStateWithLifecycle()
+            var editor by rememberSaveable(reset) { mutableStateOf<String?>(null) }
+            GladeTheme(base.appearance) {
+                FoldWindow(this@MainActivity, base.appearance) {
+                    CompositionLocalProvider(LocalEdits provides base.edits, LocalEditIcon provides { editor = it }) {
+                        Home(base)
+                        val selected = editor
+                        if (selected != null) {
+                            val entry = base.apps.find { it.id == selected }
+                            if (entry != null) IconEditor(entry, model) { editor = null }
+                            else if (!base.loading) LaunchedEffect(selected) { editor = null }
                         }
                     }
-                    DragPreview(drag, state, model)
-                }
-                when {
-                    styling -> StyleSheet(state, model) { styling = false }
-                    picking -> WidgetPicker(widgets) { picking = false }
-                    folder >= 0 -> FolderDialog(state, model, folder, close = { folder = -1 },
-                        add = { show(addToFolder(folder)); folder = -1 })
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun Home(base: LauncherState) {
+        val inner = LocalInner.current
+        val state = if (inner) base.copy(desktop = base.expanded) else base
+        SideEffect { model.display(inner) }
+        var previous by rememberSaveable { mutableStateOf(inner) }
+        val areas = LocalSplit.current
+        val drag = remember(reset) { DesktopDrag() }
+        val focus = LocalFocusManager.current
+        var concealed by remember { mutableStateOf(false) }
+        val keyboard = LocalSoftwareKeyboardController.current
+        LaunchedEffect(drag.moving) {
+            if (drag.moving) {
+                if (drawer) concealed = true
+                focus.clearFocus()
+                keyboard?.hide()
+            }
+        }
+        fun show(target: Int) {
+            searching = false
+            slot = target
+            concealed = false
+            drawer = true
+        }
+        fun add(entry: AppEntry, group: Int? = null) {
+            val home = state.desktop
+            when {
+                group != null && group in home.cells -> {
+                    if (!model.editDesktop { it.place(entry.id, group) }) notifyUser(R.string.already_here)
+                    else folder = group
+                }
+                home.indexOf(entry.id) != null -> notifyUser(R.string.already_here)
+                home.freeCell() == null -> notifyUser(R.string.no_space)
+                else -> model.editDesktop { it.place(entry.id, home.freeCell()!!) }
+            }
+            drawer = false
+        }
+        drag.onDrop = { held, target ->
+            if (target != null) {
+                model.editDesktop { it.place(held.key, target, held.folder) }
+            } else if (held.source == null && state.desktop.indexOf(held.key) == null) {
+                val vacant = state.desktop.freeCell()
+                if (vacant == null) notifyUser(R.string.no_space)
+                else model.editDesktop { it.place(held.key, vacant) }
+            }
+            if (drawer) concealed = true
+            drawer = false
+        }
+        drag.onCancel = { concealed = false }
+        // Remap an open folder by its contents. A saved cell number alone could
+        // open a different folder (or place an app into it) after unfolding.
+        fun moveCell(at: Int): Int {
+            if (previous == inner || at < 0) return at
+            val old = if (previous) base.expanded else base.desktop
+            return old.cells[at]?.let { state.desktop.indexOf(it.key) } ?: -1
+        }
+        val activeFolder = moveCell(folder)
+        val addCell = if (slot <= -3) moveCell(-3 - slot) else -1
+        val activeSlot = if (slot > -3) slot else if (addCell >= 0) addToFolder(addCell) else ALL_APPS
+        SideEffect {
+            if (previous != inner) {
+                folder = activeFolder
+                if (slot <= -3 && addCell < 0) drawer = false
+                slot = activeSlot
+                previous = inner
+            }
+        }
+        LaunchedEffect(inner, areas) {
+            if (drag.moving) drag.cancel()
+        }
+        BackHandler(enabled = isHome || drawer || drag.moving) {
+            if (drag.moving) drag.cancel() else drawer = false
+        }
+        val motion = state.appearance.motion
+        Workspace(state, model, drag, widgets, widgetAdded,
+            editStyle = { styling = true }, pickWidget = { picking = true },
+            show = ::show, search = { show(ALL_APPS); searching = true }, openFolder = { folder = it })
+        // Keep the initiating pointer target mounted until the gesture ends.
+        // A second Dialog window would cancel the pointer as the drawer closes.
+        if (areas.info != null && drawer && !concealed) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(.14f))
+                .clickable { drawer = false })
+        }
+        AnimatedVisibility(
+            visible = drawer,
+            modifier = Modifier.fillMaxSize().pane(areas.apps)
+                .graphicsLayer { alpha = if (concealed) 0f else 1f },
+            enter = when (motion) {
+                Motion.OFF -> EnterTransition.None
+                Motion.FAST -> fadeIn(tween(100)) + slideInVertically(tween(140)) { it / 6 }
+                Motion.STANDARD -> fadeIn(tween(170)) + slideInVertically(spring(.88f, 390f)) { it / 2 }
+            },
+            exit = if (motion == Motion.OFF) ExitTransition.None else
+                fadeOut(tween(motion.duration(150))) + slideOutVertically(tween(motion.duration(200))) { it / 4 }
+        ) {
+            Drawer(state, model, drag, activeSlot, searching, dismiss = { drawer = false },
+                pin = { add(it) }) { entry ->
+                when {
+                    activeSlot >= 0 -> model.setFavorite(activeSlot, entry)
+                    entry == null -> Unit
+                    activeSlot == ALL_APPS -> launchApp(entry, model)
+                    activeSlot == ADD_HOME -> add(entry)
+                    else -> add(entry, addCell)
+                }
+                drawer = false
+            }
+        }
+        DragPreview(drag, state, model)
+        when {
+            styling -> StyleSheet(state, model) { styling = false }
+            picking -> WidgetPicker(widgets) { picking = false }
+            activeFolder >= 0 -> FolderDialog(state, model, activeFolder, close = { folder = -1 },
+                add = { show(addToFolder(activeFolder)); folder = -1 })
         }
     }
 
@@ -254,8 +294,18 @@ internal fun AppIcon(entry: AppEntry, model: LauncherViewModel, description: Str
             value = model.icon(entry, ink, paper, rasterDp)
         }
         val icon = bitmap
-        val tile = Modifier.iconTile(style.size).clip(style.iconShape()).then(
-            if (!style.themed || style.backdrop == Backdrop.SYSTEM) Modifier
+        val edit = LocalEdits.current[entry.id]
+        val mask = edit?.shape?.let { style.copy(shape = it) } ?: style
+        val side = style.size * (edit?.scale ?: 100) / 100
+        val shape = mask.iconShape()
+        val tile = Modifier.iconTile(side).clip(shape).then(
+            if (style.glassIcons) Modifier.border(1.dp, Color.White.copy(.46f), shape).drawWithCache {
+                val reflection = Brush.linearGradient(
+                    0f to Color.White.copy(.43f), .45f to Color.White.copy(.12f),
+                    .46f to Color.Transparent, .84f to Color.Black.copy(.13f), 1f to Color.White.copy(.25f))
+                onDrawWithContent { drawContent(); drawRect(reflection) }
+            }
+            else if (!style.themed || style.backdrop == Backdrop.SYSTEM) Modifier
             else Modifier.drawWithCache {
                 val gloss = Brush.verticalGradient(listOf(
                     Color.White.copy(alpha = .14f), Color.Transparent, Color.Black.copy(alpha = .10f)))
@@ -280,7 +330,13 @@ private fun Drawer(
     select: (AppEntry?) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(query, state.apps) { state.apps.matching(query) { it.label } }
+    val ordered = remember(state.apps, state.edits) {
+        if (state.edits.isEmpty()) state.apps else state.apps.sortedWith(
+            compareBy(java.text.Collator.getInstance()) { it.caption(state.edits) })
+    }
+    val results = remember(query, ordered) {
+        ordered.matching(query) { it.label + "\n" + it.caption(state.edits) }
+    }
     val style = LocalAppearance.current
     val grid = rememberLazyGridState()
     val suggested = remember(state.apps, state.recent) {
@@ -342,6 +398,12 @@ private fun Drawer(
                     expanded = false, onExpandedChange = {},
                     modifier = Modifier.weight(1f), windowInsets = WindowInsets(0)
                 ) {}
+                IconButton(onClick = {
+                    model.applyAppearance(state.appearance.copy(drawerList = !style.drawerList))
+                }, modifier = Modifier.padding(top = 6.dp)) {
+                    if (style.drawerList) GridIcon(stringResource(R.string.studio_tiles))
+                    else Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.studio_list))
+                }
                 IconButton(onClick = dismiss, modifier = Modifier.padding(top = 6.dp)) {
                     Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.hide_drawer))
                 }
@@ -352,7 +414,9 @@ private fun Drawer(
                 state.loading && state.apps.isEmpty() -> CircularProgressIndicator()
                 results.isEmpty() && !state.failed -> Text(stringResource(R.string.empty))
                 else -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val columns = style.copy(columns = style.drawerColumns).grid(maxWidth.value.toInt())
+                    val fitted = if (style.drawerList) style.copy(columns = 1, size = 48)
+                        else style.fitted(maxWidth.value.toInt(), drawer = true)
+                    val columns = fitted.columns
                     val hasRecent = slot == ALL_APPS && query.isBlank() && style.suggestions && suggested.isNotEmpty()
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(columns), state = grid,
@@ -364,15 +428,15 @@ private fun Drawer(
                                 Text(stringResource(R.string.recent), Modifier.padding(start = 8.dp),
                                     style = MaterialTheme.typography.labelLarge, color = scheme.primary)
                             }
-                            items(suggested.take(columns), key = { "recent-" + it.id }) { entry ->
-                                AppCell(entry, model, drag, Modifier, pin = { pin(entry) }) { select(entry) }
+                            items(suggested.take(if (style.drawerList) 3 else columns), key = { "recent-" + it.id }) { entry ->
+                                AppCell(entry, model, drag, fitted, Modifier, pin = { pin(entry) }) { select(entry) }
                             }
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 HorizontalDivider(Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                             }
                         }
                         items(results, key = { it.id }) { entry ->
-                            AppCell(entry, model, drag, modifier = if (style.motion == Motion.OFF) Modifier else Modifier.animateItem(),
+                            AppCell(entry, model, drag, fitted, modifier = if (style.motion == Motion.OFF) Modifier else Modifier.animateItem(),
                                 pin = { pin(entry) }) { select(entry) }
                         }
                     }
@@ -383,24 +447,37 @@ private fun Drawer(
 }
 
 @Composable
-private fun AppCell(entry: AppEntry, model: LauncherViewModel, drag: DesktopDrag,
+private fun AppCell(entry: AppEntry, model: LauncherViewModel, drag: DesktopDrag, style: Appearance,
                     modifier: Modifier, pin: () -> Unit, select: () -> Unit) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     val uri = Uri.fromParts("package", entry.component.packageName, null)
     Box(modifier) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                .desktopGesture(drag, Held(entry.id), select) { menu = true }
-                .padding(horizontal = 4.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            val labels = LocalAppearance.current.labels
-            AppIcon(entry, model, if (labels) null else entry.label)
-            if (labels) {
-                Spacer(Modifier.height(6.dp))
-                Text(entry.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelMedium, fontSize = LocalAppearance.current.labelSize.sp)
+        val title = entry.caption(LocalEdits.current)
+        val action = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .desktopGesture(drag, Held(entry.id), select) { menu = true }
+        CompositionLocalProvider(LocalAppearance provides style) {
+            if (style.drawerList) {
+                Row(action.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                        AppIcon(entry, model, null)
+                    }
+                    Text(title, Modifier.padding(start = 16.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleMedium)
+                }
+            } else {
+                Column(action.padding(horizontal = 2.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.height((style.size + 8).dp), contentAlignment = Alignment.Center) {
+                        AppIcon(entry, model, if (style.drawerLabels) null else title)
+                    }
+                    if (style.drawerLabels) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelMedium, fontSize = style.labelSize.sp)
+                    }
+                }
             }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -408,6 +485,7 @@ private fun AppCell(entry: AppEntry, model: LauncherViewModel, drag: DesktopDrag
                 menu = false
                 pin()
             })
+            IconEditAction(entry.id) { menu = false }
             DropdownMenuItem(text = { Text(stringResource(R.string.info)) }, onClick = {
                 menu = false
                 context.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
@@ -418,4 +496,13 @@ private fun AppCell(entry: AppEntry, model: LauncherViewModel, drag: DesktopDrag
             })
         }
     }
+}
+
+@Composable
+internal fun IconEditAction(id: String, dismiss: () -> Unit) {
+    val edit = LocalEditIcon.current
+    DropdownMenuItem(text = { Text(stringResource(R.string.edit_icon)) }, onClick = {
+        dismiss()
+        edit(id)
+    })
 }

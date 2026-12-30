@@ -14,7 +14,8 @@ class AppearanceTest {
 
     @Test fun keepsOldDockAndIconPreferencesOnUpgrade() {
         val old = "1|true|22|TILE|40|6|false|false"
-        val expected = Appearance(true, 22, IconShape.TILE, 40, 6, labels = false, dock = false, dockCount = 4)
+        val expected = Appearance(true, 22, IconShape.TILE, 40, 6, labels = false, dock = false,
+            dockCount = 4, drawerLabels = false)
         assertEquals(expected, Appearance.decode(old))
         assertEquals(expected, Appearance.decode(Appearance.decode(old).encode()))
         assertEquals(expected, Appearance.decode("2|true|22|TILE|40|6|false|false|UNKNOWN"))
@@ -69,7 +70,7 @@ class AppearanceTest {
         val old = "3|true|0|CLOVER|52|5|false|false|LEAF|IRIS|false"
         val expected = Appearance(themed = true, accent = 0, shape = IconShape.CLOVER, size = 52,
             columns = 5, labels = false, dock = false, panel = PanelShape.LEAF,
-            backdrop = Backdrop.IRIS, header = Header.DIGITAL, dockCount = 4)
+            backdrop = Backdrop.IRIS, header = Header.DIGITAL, dockCount = 4, drawerLabels = false)
         assertEquals(expected, Appearance.decode(old))
         assertEquals(expected.copy(header = Header.GLANCE), Appearance.decode(old.dropLast(5) + "true"))
         val normal = Appearance.decode("3|false||SOFT|72|0|true|true|ROUNDED|CORAL|true")
@@ -96,15 +97,53 @@ class AppearanceTest {
             opacity = 101, labelSize = 9).encode().replace("|AUTO|", "|OTHER|")
         assertEquals(original.copy(labelSize = 12), Appearance.decode(invalid))
         assertEquals(Appearance(), Appearance.decode(original.encode().substringBeforeLast('|')))
-        assertEquals(Appearance(), Appearance.decode("5" + original.encode().drop(1)))
+        assertEquals(Appearance(), Appearance.decode("6" + original.encode().drop(1)))
     }
 
     @Test fun visualPresetsRespectPrivacyAndDevicePreferences() {
         val active = Appearance(suggestions = false, swipeDown = HomeAction.APPS,
-            doubleTap = HomeAction.WIDGETS, motion = Motion.OFF, fold = FoldMode.DUAL, swapPanes = true)
+            doubleTap = HomeAction.WIDGETS, motion = Motion.OFF, fold = FoldMode.DUAL, swapPanes = true,
+            innerSize = 68, innerColumns = 8, innerDrawerColumns = 10, iconBounce = false)
         val theme = Appearance(shape = IconShape.LEAF, backdrop = Backdrop.CORAL, header = Header.FLOWER)
         assertEquals(active.copy(shape = theme.shape, backdrop = theme.backdrop, header = theme.header),
             active.withPreset(theme))
+    }
+
+    @Test fun terraK20RetainsHiddenLabelsAndDetailedSettings() {
+        val old = "4|true|33|TILE|60|5|false|false|LEAF|TIDE|FLOWER|DUAL|true|4|false|" +
+            "false|95|2|6|WIDGETS|APPS|FAST|13"
+        val expected = Appearance(themed = true, accent = 33, shape = IconShape.TILE, size = 60,
+            columns = 5, labels = false, dock = false, panel = PanelShape.LEAF, backdrop = Backdrop.TIDE,
+            header = Header.FLOWER, fold = FoldMode.DUAL, swapPanes = true, dockCount = 4,
+            search = false, suggestions = false, opacity = 95, folderColumns = 2, drawerColumns = 6,
+            swipeDown = HomeAction.WIDGETS, doubleTap = HomeAction.APPS, motion = Motion.FAST,
+            labelSize = 13, drawerLabels = false)
+        assertEquals(expected, Appearance.decode(old))
+        assertEquals(expected, Appearance.decode(Appearance.decode(old).encode()))
+    }
+
+    @Test fun foldProfilesRoundTripIndependentlyOfCoverAndDrawer() {
+        for (size in listOf(0) + (40..92 step 4)) for (count in listOf(0) + (4..10)) {
+            val value = Appearance(columns = 3, size = 44, drawerColumns = 6, labels = false,
+                innerColumns = count, innerDrawerColumns = if (count == 0) 0 else 14 - count,
+                innerSize = size, glassIcons = true, iconBounce = false,
+                drawerList = true, drawerLabels = true, doubleTap = HomeAction.SEARCH)
+            assertEquals(value, Appearance.decode(value.encode()))
+        }
+    }
+
+    @Test fun badFoldOverridesFallBackToAutoAndKeepVisualStyle() {
+        val original = Appearance(glassIcons = true, labels = true, drawerLabels = false)
+        for (invalid in listOf(-1, 39, 43, 95, 96)) {
+            val bad = original.copy(innerSize = invalid, innerColumns = 3, innerDrawerColumns = 11)
+            assertEquals(original, Appearance.decode(bad.encode()))
+        }
+    }
+
+    @Test fun automaticInnerSizeScalesGentlyWithoutShrinkingLargeIcons() {
+        for (size in 40..92 step 4) {
+            assertEquals(if (size < 80) size + 4 else size, Appearance(size = size).autoInnerSize())
+        }
     }
 
     @Test fun colorSyntax() {

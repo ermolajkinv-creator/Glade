@@ -143,7 +143,7 @@ internal fun PixelDock(state: LauncherState, byId: Map<String, AppEntry>, model:
                         .padding(horizontal = if (small) 2.dp else 4.dp),
                         contentAlignment = Alignment.Center) {
                         Box(Modifier.iconTile(size), contentAlignment = Alignment.Center) {
-                            if (entry != null) AppIcon(entry, model, entry.label)
+                            if (entry != null) AppIcon(entry, model, entry.caption(state.edits))
                             else Box(Modifier.fillMaxSize().background(surface.copy(.78f), style.iconShape()),
                                 contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.Add, stringResource(R.string.pick, index + 1), tint = colors.onSurface)
@@ -169,13 +169,7 @@ internal fun PixelDock(state: LauncherState, byId: Map<String, AppEntry>, model:
                         Icon(Icons.Default.Add, stringResource(R.string.pin), tint = colors.onSurfaceVariant)
                     }
                     FilledTonalIconButton(onClick = { show(ALL_APPS) }) {
-                        val all = stringResource(R.string.all_apps)
-                        val ink = colors.onSecondaryContainer
-                        Canvas(Modifier.size(20.dp).semantics { contentDescription = all }) {
-                            val step = this.size.width / 3
-                            repeat(9) { drawCircle(ink, step * .26f,
-                                Offset((it % 3 + .5f) * step, (it / 3 + .5f) * step)) }
-                        }
+                        GridIcon(stringResource(R.string.all_apps))
                     }
                 }
             } else IconButton(onClick = { show(ALL_APPS) }, modifier = Modifier.height(40.dp)) {
@@ -184,5 +178,15 @@ internal fun PixelDock(state: LauncherState, byId: Map<String, AppEntry>, model:
                         Color.White else style.backdrop.colors().ink)
             }
         }
+    }
+}
+
+@Composable
+internal fun GridIcon(description: String) {
+    val ink = LocalContentColor.current
+    Canvas(Modifier.size(20.dp).semantics { contentDescription = description }) {
+        val step = size.width / 3
+        repeat(9) { drawCircle(ink, step * .26f,
+            Offset((it % 3 + .5f) * step, (it / 3 + .5f) * step)) }
     }
 }

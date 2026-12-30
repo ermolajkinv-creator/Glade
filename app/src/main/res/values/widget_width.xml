@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_half">Half width</string>
+    <string name="widget_full">Full width</string>
+</resources>

@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.map
 /** Insets in the window's physical coordinate space, before status bar / IME padding. */
 internal data class Pane(val left: Int = 0, val top: Int = 0, val right: Int = 0, val bottom: Int = 0)
 internal data class Split(val info: Pane? = null, val apps: Pane = Pane())
-internal data class Hinge(val vertical: Boolean, val start: Int, val end: Int, val occludes: Boolean)
+internal data class Hinge(val vertical: Boolean, val start: Int, val end: Int, val occludes: Boolean,
+                          val halfOpen: Boolean = true)
 
 internal fun splitFor(width: Int, height: Int, mode: FoldMode, swap: Boolean, hinge: Hinge?): Split {
     val vertical = hinge?.vertical ?: true
@@ -27,6 +28,7 @@ internal fun splitFor(width: Int, height: Int, mode: FoldMode, swap: Boolean, hi
         else Pane(bottom = span - start) to Pane(top = end)
 
     if (seam != null) {
+        if (!seam.halfOpen && !seam.occludes && mode != FoldMode.DUAL) return Split()
         val (first, second) = panes(seam.start - 4, seam.end + 4)
         val room = minOf(seam.start, span - seam.end)
         if (mode != FoldMode.SINGLE && room >= 226 && (vertical || width >= 240)) {
@@ -36,17 +38,35 @@ internal fun splitFor(width: Int, height: Int, mode: FoldMode, swap: Boolean, hi
         if (seam.occludes) return Split(apps = if (seam.start >= span - seam.end) first else second)
         return Split()
     }
-    val dual = when (mode) {
-        FoldMode.SINGLE -> false
-        FoldMode.AUTO -> width >= 600 && height >= 440
-        FoldMode.DUAL -> width >= 480
-    }
-    if (!dual) return Split()
+    if (mode != FoldMode.DUAL || width < 480) return Split()
     val left = Pane(right = width - width / 2 + 4)
     val right = Pane(left = width / 2 + 4)
     return if (swap) Split(right, left) else Split(left, right)
 }
 
+// Only the current app window matters. A phone rotated into landscape is still a phone.
+internal fun innerDisplay(width: Int, height: Int, hinge: Hinge?, split: Split): Boolean {
+    if (width >= 600 && height >= 440 || split.info != null) return true
+    if (hinge == null) return false
+    val span = if (hinge.vertical) width else height
+    return hinge.start in 1 until span && hinge.end in hinge.start until span
+}
+
+internal fun Appearance.forDisplay(inner: Boolean) = if (!inner) this else copy(
+    columns = innerColumns, drawerColumns = innerDrawerColumns,
+    size = innerSize.takeIf { it > 0 } ?: autoInnerSize()
+)
+
+// Keep the requested column count when possible, including on narrow cover screens.
+// Only scale the artwork, never the saved grid settings or the touch targets.
+internal fun Appearance.fitted(width: Int, drawer: Boolean = false): Appearance {
+    val requested = if (drawer) drawerColumns else columns
+    val count = (if (requested == 0) maxOf(4, copy(columns = 0).grid(width)) else requested)
+        .coerceIn(1, (width / 52).coerceAtLeast(1))
+    return copy(columns = count, size = minOf(size, (width / count - 8).coerceAtLeast(32)))
+}
+
+internal val LocalInner = compositionLocalOf { false }
 internal val LocalSplit = compositionLocalOf { Split() }
 
 internal fun Modifier.pane(insets: Pane) = absolutePadding(
@@ -67,13 +87,18 @@ internal fun FoldWindow(activity: Activity, style: Appearance, content: @Composa
             with(density) {
                 Hinge(vertical, (if (vertical) b.left else b.top).toDp().value.toInt(),
                     (if (vertical) b.right else b.bottom).toDp().value.toInt(),
-                    feature.occlusionType == FoldingFeature.OcclusionType.FULL)
+                    feature.occlusionType == FoldingFeature.OcclusionType.FULL,
+                    feature.state == FoldingFeature.State.HALF_OPENED)
             }
         }.distinctUntilChanged().catch { emit(null) }
     }
     val hinge by features.collectAsStateWithLifecycle(null)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val split = splitFor(maxWidth.value.toInt(), maxHeight.value.toInt(), style.fold, style.swapPanes, hinge)
-        CompositionLocalProvider(LocalSplit provides split, content = content)
+        val width = maxWidth.value.toInt()
+        val height = maxHeight.value.toInt()
+        val split = splitFor(width, height, style.fold, style.swapPanes, hinge)
+        val inner = innerDisplay(width, height, hinge, split)
+        CompositionLocalProvider(LocalSplit provides split, LocalInner provides inner,
+            LocalAppearance provides style.forDisplay(inner), content = content)
     }
 }

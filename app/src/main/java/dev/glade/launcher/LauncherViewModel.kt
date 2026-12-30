@@ -25,6 +25,8 @@ class AppEntry(val component: ComponentName, val label: String, val info: Resolv
 internal data class LauncherState(
     val appearance: Appearance = Appearance(),
     val desktop: Desktop = Desktop(),
+    val expanded: Desktop = desktop,
+    val edits: Map<String, AppStyle> = emptyMap(),
     val apps: List<AppEntry> = emptyList(),
     val slots: List<String?> = List(SLOT_COUNT) { null },
     val recent: List<String> = emptyList(),
@@ -63,8 +65,12 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private val layout = app.getSharedPreferences("workspace", Context.MODE_PRIVATE)
     private val prefs = app.getSharedPreferences("dock", Context.MODE_PRIVATE)
     private val savedStyle = Appearance.decode(prefs.getString("appearance", null))
+    private val cover = Desktop.decode(layout.getString("layout", null))
+    private var inner = false
     private val mutable = MutableStateFlow(LauncherState(
-        desktop = Desktop.decode(layout.getString("layout", null)),
+        desktop = cover,
+        expanded = layout.getString("expanded", null)?.let { Desktop.decode(it).mirrorContent(cover) } ?: cover,
+        edits = decodeEdits(prefs.getString("icon_edits", null)),
         slots = List(SLOT_COUNT) { prefs.getString("slot$it", null) },
         appearance = savedStyle,
         recent = if (savedStyle.suggestions) List(SLOT_COUNT) { prefs.getString("recent$it", null) }
@@ -182,12 +188,29 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     // apply() updates the shared in-memory snapshot before queuing the disk write.
     @androidx.annotation.MainThread
     internal fun editDesktop(change: (Desktop) -> Desktop): Boolean {
-        val old = state.value.desktop
+        val snapshot = state.value
+        val old = if (inner) snapshot.expanded else snapshot.desktop
         val updated = change(old)
         if (updated == old) return false
-        layout.edit { putString("layout", updated.encode()) }
-        mutable.update { it.copy(desktop = updated) }
+        val outer = if (inner) snapshot.desktop.mirrorContent(updated) else updated
+        val expanded = if (inner) updated else snapshot.expanded.mirrorContent(updated)
+        layout.edit {
+            putString("layout", outer.encode())
+            putString("expanded", expanded.encode())
+        }
+        mutable.update { it.copy(desktop = outer, expanded = expanded) }
         return true
+    }
+
+    @androidx.annotation.MainThread
+    internal fun display(inner: Boolean) { this.inner = inner }
+
+    @androidx.annotation.MainThread
+    internal fun editIcon(id: String, style: AppStyle) {
+        val current = state.value.edits
+        val edits = if (style == AppStyle()) current - id else current + (id to style)
+        prefs.edit { putString("icon_edits", encodeEdits(edits)) }
+        mutable.update { it.copy(edits = edits) }
     }
 
     @androidx.annotation.MainThread

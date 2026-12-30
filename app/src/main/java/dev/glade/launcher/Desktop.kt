@@ -12,7 +12,7 @@ internal data class HomeItem(val apps: List<String>, val title: String = "") {
     val key get() = apps.first()
 }
 
-internal data class PlacedWidget(val id: Int, val height: Int = 184)
+internal data class PlacedWidget(val id: Int, val height: Int = 184, val wide: Boolean = false)
 
 internal data class Desktop(
     val cells: Map<Int, HomeItem> = emptyMap(),
@@ -68,13 +68,43 @@ internal data class Desktop(
         if (it.id == id) it.copy(height = dp.coerceIn(96, 400)) else it
     })
 
+    fun setWide(id: Int, wide: Boolean) = copy(widgets = widgets.map {
+        if (it.id == id) it.copy(wide = wide) else it
+    })
+
+    // Mirror membership, not placement. Reserve surviving cells before placing new
+    // shortcuts. The largest overlap wins if the old folder was split in two.
+    fun mirrorContent(source: Desktop): Desktop {
+        val byApp = buildMap { cells.forEach { (at, item) -> item.apps.forEach { put(it, at) } } }
+        val candidates = source.cells.flatMap { (slot, item) ->
+            item.apps.mapNotNull { byApp[it] }.groupingBy { it }.eachCount().map { (previous, matches) ->
+                Triple(slot, previous, matches)
+            }
+        }.sortedWith(compareByDescending<Triple<Int, Int, Int>> { it.third }
+            .thenByDescending { source.cells.getValue(it.first).apps.size }
+            .thenBy { it.first })
+        val used = mutableSetOf<Int>()
+        val next = mutableMapOf<Int, HomeItem>()
+        for ((slot, position) in candidates) {
+            if (position !in next && used.add(slot)) next[position] = source.cells.getValue(slot)
+        }
+        source.cells.forEach { (slot, item) ->
+            if (slot !in used) {
+                val at = if (slot !in next) slot else (0 until MAX_CELLS).first { it !in next }
+                next[at] = item
+            }
+        }
+        val sizes = widgets.associateBy { it.id }
+        return Desktop(next, source.widgets.map { sizes[it.id] ?: it })
+    }
+
     fun encode(): String {
         val rows = JSONArray()
         cells.forEach { (slot, item) ->
             rows.put(JSONObject().put("slot", slot).put("title", item.title).put("apps", JSONArray(item.apps)))
         }
         val hosts = JSONArray()
-        widgets.forEach { hosts.put(JSONObject().put("id", it.id).put("height", it.height)) }
+        widgets.forEach { hosts.put(JSONObject().put("id", it.id).put("height", it.height).put("wide", it.wide)) }
         return JSONObject().put("cells", rows).put("widgets", hosts).toString()
     }
 
@@ -98,7 +128,7 @@ internal data class Desktop(
             val widgets = (0 until hosts.length()).mapNotNull { i ->
                 val row = hosts.optJSONObject(i) ?: return@mapNotNull null
                 val id = row.optInt("id")
-                if (id <= 0) null else PlacedWidget(id, row.optInt("height", 184).coerceIn(96, 400))
+                if (id <= 0) null else PlacedWidget(id, row.optInt("height", 184).coerceIn(96, 400), row.optBoolean("wide"))
             }.distinctBy { it.id }.take(MAX_WIDGETS)
             return Desktop(cells, widgets)
         }

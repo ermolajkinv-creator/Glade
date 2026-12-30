@@ -60,6 +60,7 @@ internal fun Workspace(
     val invoke by rememberUpdatedState<(HomeAction) -> Unit> { action ->
         when (action) {
             HomeAction.APPS -> show(ALL_APPS)
+            HomeAction.SEARCH -> search()
             HomeAction.STYLE -> editStyle()
             HomeAction.WIDGETS -> pickWidget()
             HomeAction.SETTINGS -> context.open(Intent(Settings.ACTION_SETTINGS))
@@ -109,7 +110,8 @@ internal fun Workspace(
             onDoubleTap = if (style.doubleTap == HomeAction.NONE) null else { _ -> invoke(style.doubleTap) })
     }
 
-    @Composable fun Info(compact: Boolean) {
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable fun Info(compact: Boolean, width: androidx.compose.ui.unit.Dp) {
         when (style.header) {
             Header.GLANCE -> Glance(state, compact, editStyle, pickWidget)
             Header.FLOWER -> if (compact) Glance(state, true, editStyle, pickWidget)
@@ -125,12 +127,20 @@ internal fun Workspace(
                 offsets[widgetAdded]?.let { panel.animateScrollTo(it, tween(style.motion.duration(250))) }
             }
         }
-        state.desktop.widgets.forEachIndexed { index, placed ->
-            key(placed.id) {
-                WidgetPanel(placed, index, state.desktop.widgets.size, widgets, model,
-                    Modifier.onGloballyPositioned {
-                        offsets[placed.id] = it.positionInParent().y.roundToInt()
-                    })
+        val twoAcross = width >= 576.dp
+        var rowStart by remember { mutableIntStateOf(0) }
+        FlowRow(Modifier.fillMaxWidth().onGloballyPositioned {
+            rowStart = it.positionInParent().y.roundToInt()
+        }, horizontalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = 2) {
+            state.desktop.widgets.forEachIndexed { index, placed ->
+                key(placed.id) {
+                    val half = twoAcross && !placed.wide
+                    val span = if (half) (width - 13.dp) / 2 else width
+                    WidgetPanel(placed, index, state.desktop.widgets.size, widgets, model, twoAcross,
+                        Modifier.width(span).onGloballyPositioned {
+                            offsets[placed.id] = rowStart + it.positionInParent().y.roundToInt()
+                        })
+                }
             }
         }
     }
@@ -144,15 +154,18 @@ internal fun Workspace(
         split.info?.let { info ->
             BoxWithConstraints(Modifier.fillMaxSize().pane(info).safeDrawingPadding()
                 .padding(12.dp)) {
+                val width = maxWidth
                 val height = maxHeight
                 val compact = height < 300.dp || maxWidth < 260.dp
                 Column(Modifier.fillMaxWidth().verticalScroll(infoScroll).heightIn(min = height).then(press),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Info(compact)
+                    Info(compact, width)
                     if (state.desktop.widgets.isEmpty() && !compact) {
                         if (style.header == Header.GLANCE) {
-                            Spacer(Modifier.height(32.dp))
-                            BloomClock(Modifier.widthIn(max = 246.dp).fillMaxWidth(.7f).aspectRatio(1f),
+                            // Leave room for the entire widget action above a tabletop hinge.
+                            val face = (height - 174.dp).coerceIn(100.dp, 174.dp)
+                            Spacer(Modifier.height(if (height < 400.dp) 14.dp else 32.dp))
+                            BloomClock(Modifier.size(face),
                                 bloom.light, bloom.dark, bloom.ink)
                         }
                         Spacer(Modifier.height(20.dp))
@@ -168,13 +181,14 @@ internal fun Workspace(
         Column(Modifier.fillMaxSize().pane(split.apps).safeDrawingPadding()
             .padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            BoxWithConstraints(Modifier.weight(1f).widthIn(max = 780.dp).fillMaxWidth()
+            BoxWithConstraints(Modifier.weight(1f).widthIn(max = 1040.dp).fillMaxWidth()
                 .onGloballyPositioned { drag.viewport = it.boundsInRoot() }) {
                 val compact = maxHeight < 320.dp || maxWidth < 260.dp
+                val width = maxWidth
                 val height = maxHeight
                 Column(Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = height).then(press),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (split.info == null) Info(compact)
+                    if (split.info == null) Info(compact, width)
                     Spacer(Modifier.height(if (compact) 4.dp else 12.dp))
                     DesktopGrid(state, model, drag, byId, show, openFolder)
                 }
@@ -291,7 +305,7 @@ private fun ClockPanel(state: LauncherState, compact: Boolean, editStyle: () -> 
 
 @Composable
 private fun WidgetPanel(placed: PlacedWidget, index: Int, count: Int, widgets: WidgetController,
-                        model: LauncherViewModel, modifier: Modifier) {
+                        model: LauncherViewModel, twoAcross: Boolean, modifier: Modifier) {
     var menu by remember { mutableStateOf(false) }
     val id = placed.id
     val height by animateDpAsState(placed.height.dp, tween(LocalAppearance.current.motion.duration(220)), label = "Widget height")
@@ -312,6 +326,10 @@ private fun WidgetPanel(placed: PlacedWidget, index: Int, count: Int, widgets: W
                     enabled = placed.height < 400, onClick = { change { it.resize(id, placed.height + 48) } })
                 DropdownMenuItem(text = { Text(stringResource(R.string.shorter)) },
                     enabled = placed.height > 96, onClick = { change { it.resize(id, placed.height - 48) } })
+                if (twoAcross) {
+                    DropdownMenuItem(text = { Text(stringResource(if (placed.wide) R.string.widget_half
+                        else R.string.widget_full)) }, onClick = { change { it.setWide(id, !placed.wide) } })
+                }
                 if (count > 1) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.higher)) }, enabled = index > 0,
                         onClick = { change { it.moveWidget(id, -1) } })
@@ -342,12 +360,13 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
     val context = LocalContext.current
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = style.grid(maxWidth.value.toInt()).coerceAtMost(6)
+        val fitted = style.fitted(maxWidth.value.toInt())
+        val columns = fitted.columns
         val rows = maxOf(3, (home.cells.keys.maxOrNull() ?: 0) / columns + 1 +
             if (drag.moving && home.cells.isNotEmpty()) 1 else 0)
             .coerceAtMost(ceil(MAX_CELLS / columns.toDouble()).toInt())
         val rowHeight = with(density) {
-            (style.size.dp + if (style.labels) 34.dp else 16.dp).roundToPx()
+            (fitted.size.dp + if (style.labels) 34.dp else 16.dp).roundToPx()
         }
         val step = constraints.maxWidth.toFloat() / columns
         val tileWidth = maxWidth / columns
@@ -385,7 +404,7 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
                 var menu by remember { mutableStateOf(false) }
                 val entry = byId[item.key]
                 val title = if (item.folder) item.title.ifBlank { stringResource(R.string.folder) }
-                    else entry?.label ?: item.key.substringBefore('/')
+                    else entry?.caption(state.edits) ?: item.key.substringBefore('/')
                 Box(Modifier.offset { pos }.size(tileWidth, tileHeight).graphicsLayer {
                     scaleX = scale
                     scaleY = scale
@@ -399,9 +418,13 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
                         }, menu = { menu = true }),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center) {
-                        if (item.folder) FolderIcon(item, byId, model, title)
-                        else if (entry != null) AppIcon(entry, model, if (style.labels) null else title)
-                        else Icon(Icons.Default.AccountBox, title, Modifier.size(style.size.dp))
+                        CompositionLocalProvider(LocalAppearance provides fitted) {
+                            if (item.folder) FolderIcon(item, byId, model, title)
+                            else if (entry != null) Box(Modifier.heightIn(max = (fitted.size + 8).dp)) {
+                                AppIcon(entry, model, if (style.labels) null else title)
+                            }
+                            else Icon(Icons.Default.AccountBox, title, Modifier.size(fitted.size.dp))
+                        }
                         if (style.labels) {
                             Spacer(Modifier.height(4.dp))
                             Text(title, Modifier.padding(horizontal = 1.dp)
@@ -417,6 +440,7 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
                         }
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (!item.folder && entry != null) IconEditAction(entry.id) { menu = false }
                         if (item.folder) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.edit_folder)) }, onClick = {
                                 menu = false

@@ -5,7 +5,7 @@ internal enum class PanelShape { ROUNDED, COMPACT, LEAF }
 internal enum class Backdrop { MIST, CORAL, IRIS, TIDE, SYSTEM }
 internal enum class Header { GLANCE, FLOWER, DIGITAL, HIDDEN }
 internal enum class FoldMode { AUTO, SINGLE, DUAL }
-internal enum class HomeAction { NONE, STYLE, APPS, WIDGETS, SETTINGS }
+internal enum class HomeAction { NONE, STYLE, APPS, WIDGETS, SETTINGS, SEARCH }
 internal enum class Motion { STANDARD, FAST, OFF }
 
 internal const val DEFAULT_ICON_DP = 72
@@ -33,19 +33,31 @@ internal data class Appearance(
     val swipeDown: HomeAction = HomeAction.STYLE,
     val doubleTap: HomeAction = HomeAction.NONE,
     val motion: Motion = Motion.STANDARD,
-    val labelSize: Int = 12
+    val labelSize: Int = 12,
+    val innerColumns: Int = 0,
+    val innerSize: Int = 0,
+    val innerDrawerColumns: Int = 0,
+    val drawerList: Boolean = false,
+    val drawerLabels: Boolean = true,
+    val glassIcons: Boolean = false,
+    val iconBounce: Boolean = true
 ) {
+    // Upsize gently on the inner display without shrinking an already large icon.
+    fun autoInnerSize(): Int = maxOf(size, minOf(size + 4, 80))
+
     // Visual presets never change gestures, device layout or app history settings.
     fun withPreset(preset: Appearance) = preset.copy(
         suggestions = suggestions, swipeDown = swipeDown, doubleTap = doubleTap,
-        motion = motion, fold = fold, swapPanes = swapPanes
+        motion = motion, iconBounce = iconBounce, fold = fold, swapPanes = swapPanes,
+        innerColumns = innerColumns, innerSize = innerSize, innerDrawerColumns = innerDrawerColumns
     )
 
     // All values are fixed-format primitives or enum names. Do not store free text here.
-    fun encode() = listOf(4, themed, accent ?: "", shape.name, size, columns, labels, dock,
+    fun encode() = listOf(5, themed, accent ?: "", shape.name, size, columns, labels, dock,
         panel.name, backdrop.name, header.name, fold.name, swapPanes, dockCount, search,
         suggestions, opacity, folderColumns, drawerColumns, swipeDown.name, doubleTap.name,
-        motion.name, labelSize).joinToString("|")
+        motion.name, labelSize, innerColumns, innerSize, innerDrawerColumns, drawerList,
+        drawerLabels, glassIcons, iconBounce).joinToString("|")
 
     companion object {
         private inline fun <reified E : Enum<E>> String?.choice(default: E): E =
@@ -58,6 +70,7 @@ internal data class Appearance(
                 p.size == 9 && p[0] == "2" -> 2
                 p.size == 11 && p[0] == "3" -> 3
                 p.size == 23 && p[0] == "4" -> 4
+                p.size == 30 && p[0] == "5" -> 5
                 else -> return Appearance()
             }
             fun flag(index: Int, default: Boolean) = p.getOrNull(index)?.toBooleanStrictOrNull() ?: default
@@ -68,17 +81,18 @@ internal data class Appearance(
             val size = if (version < 3) number(4, 40..64, DEFAULT_ICON_DP).takeUnless { it == 52 }
                 ?: DEFAULT_ICON_DP else number(4, 40..MAX_ICON_DP, DEFAULT_ICON_DP)
             val header = when (version) {
-                4 -> p[10].choice(Header.GLANCE)
+                4, 5 -> p[10].choice(Header.GLANCE)
                 3 -> if (flag(10, true)) Header.GLANCE else Header.DIGITAL
                 else -> Header.GLANCE
             }
+            val labels = flag(6, true)
             return Appearance(
                 themed = flag(1, false),
                 accent = p[2].toIntOrNull()?.takeIf { it in 0..0xFFFFFF },
                 shape = p[3].choice(IconShape.CIRCLE),
                 size = size,
                 columns = number(5, 3..6, 0),
-                labels = flag(6, true),
+                labels = labels,
                 dock = flag(7, true),
                 panel = p.getOrNull(8).choice(PanelShape.ROUNDED),
                 backdrop = p.getOrNull(9).choice(Backdrop.MIST),
@@ -94,7 +108,15 @@ internal data class Appearance(
                 swipeDown = p.getOrNull(19).choice(HomeAction.STYLE),
                 doubleTap = p.getOrNull(20).choice(HomeAction.NONE),
                 motion = p.getOrNull(21).choice(Motion.STANDARD),
-                labelSize = number(22, 10..16, 12)
+                labelSize = number(22, 10..16, 12),
+                innerColumns = number(23, 4..10, 0),
+                innerSize = number(24, 40..MAX_ICON_DP, 0).takeIf { it % 4 == 0 } ?: 0,
+                innerDrawerColumns = number(25, 4..10, 0),
+                drawerList = flag(26, false),
+                // Earlier versions used a single label switch for both surfaces.
+                drawerLabels = flag(27, labels),
+                glassIcons = flag(28, false),
+                iconBounce = flag(29, true)
             )
         }
     }

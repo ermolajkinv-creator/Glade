@@ -1,0 +1,7 @@
+<resources>
+    <string name="edit_icon">Настроить значок</string>
+    <string name="icon_alias">Название</string>
+    <string name="icon_scale">Размер значка</string>
+    <string name="icon_default">Как в теме</string>
+    <string name="icon_alias_hint">Оставь поле пустым, чтобы вернуть исходное название.</string>
+</resources>

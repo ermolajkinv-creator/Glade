@@ -1,0 +1,7 @@
+<resources>
+    <string name="edit_icon">Edit icon</string>
+    <string name="icon_alias">Name</string>
+    <string name="icon_scale">Icon scale</string>
+    <string name="icon_default">Use theme</string>
+    <string name="icon_alias_hint">Leave blank to use the original name.</string>
+</resources>

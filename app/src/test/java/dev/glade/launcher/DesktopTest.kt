@@ -61,3 +61,46 @@ class DropGridTest {
         assertNull(grid.cell(androidx.compose.ui.geometry.Offset(14f, 0f)))
     }
 }
+
+class MirrorTest {
+    private val source = Desktop().place("a", 0).place("b", 0).place("c", 0).rename(0, "Docs")
+        .place("d", 3).addWidget(7).addWidget(8)
+    private val other = source.place("a", 6, wholeFolder = true).place("d", 2)
+        .resize(7, 344).setWide(7, true)
+
+    @Test fun foldingAndReorderingDoNotChangeTheOtherLayout() {
+        assertEquals(other, other.mirrorContent(source))
+        assertEquals(source, source.mirrorContent(other))
+        val next = source.mirrorContent(other.moveWidget(7, 1))
+        assertEquals(listOf(8, 7), next.widgets.map { it.id })
+        assertEquals(PlacedWidget(7), next.widgets.last())
+        assertEquals(other, Desktop.decode(other.encode()))
+    }
+
+    @Test fun extractFirstMemberAndAddInOccupiedCell() {
+        val changed = source.place("a", 6).place("e", 2).rename(0, "Left").addWidget(9)
+        val synced = other.mirrorContent(changed)
+        assertEquals(HomeItem(listOf("b", "c"), "Left"), synced.cells[6])
+        assertEquals(2, synced.indexOf("d"))
+        assertEquals(4, synced.cells.size)
+        assertEquals(listOf("a", "b", "c", "d", "e"), synced.cells.values.flatMap { it.apps }.sorted())
+        assertEquals(PlacedWidget(7, 344, true), synced.widgets.first())
+        assertEquals(9, synced.widgets.last().id)
+        assertEquals(changed, changed.mirrorContent(synced))
+    }
+
+    @Test fun removeAndMergeConvergeWithoutDuplicateWidgetIds() {
+        val changed = source.without("a").place("d", 0).copy(widgets = listOf(PlacedWidget(8)))
+        val synced = other.mirrorContent(changed)
+        assertEquals(1, synced.cells.size)
+        assertEquals(changed.cells[0], synced.cells[6])
+        assertEquals(changed.widgets, synced.widgets)
+        assertEquals(Desktop(), synced.mirrorContent(Desktop()))
+    }
+
+    @Test fun fullBoardsKeepEveryAppWhenNewSlotIsInUse() {
+        val all = (0 until MAX_CELLS).fold(Desktop()) { d, i -> d.place("app$i", i) }
+        val rotated = Desktop(all.cells.mapKeys { (i, _) -> (i + 1) % MAX_CELLS })
+        assertEquals(rotated, rotated.without("app20").mirrorContent(all))
+    }
+}

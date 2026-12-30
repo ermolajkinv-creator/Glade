@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_half">На полширины</string>
+    <string name="widget_full">На всю ширину</string>
+</resources>

@@ -2,6 +2,8 @@ package dev.glade.launcher
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -71,8 +73,18 @@ internal fun Modifier.desktopGesture(
     val feedback = LocalHapticFeedback.current
     val currentMenu by rememberUpdatedState(menu)
     val more = stringResource(R.string.actions)
+    val source = remember { MutableInteractionSource() }
+    val style = LocalAppearance.current
+    val bounce = if (style.iconBounce && style.motion != Motion.OFF) {
+        val pressed by source.collectIsPressedAsState()
+        val scale by animateFloatAsState(if (pressed) .91f else 1f,
+            spring(dampingRatio = if (pressed) 1f else .62f,
+                stiffness = if (style.motion == Motion.FAST) 1600f else 820f), label = "Press")
+        Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+    } else Modifier
     this.onGloballyPositioned { anchor.coordinates = it }
-        .clickable(onClick = click)
+        .then(bounce)
+        .clickable(interactionSource = source, indication = LocalIndication.current, onClick = click)
         .semantics { onLongClick(more) { currentMenu(); true } }
         .pointerInput(item, drag) {
             var start = Offset.Zero
