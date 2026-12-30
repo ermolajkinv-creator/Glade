@@ -1,0 +1,23 @@
+<resources>
+    <string name="close">Закрыть</string>
+    <string name="failed">Не удалось выполнить действие. Проверь, что нужное приложение установлено и доступно.</string>
+    <string name="tool_title">Инструменты</string>
+    <string name="tool_back">Назад</string>
+    <string name="tool_query">Команда или приложение</string>
+    <string name="tool_preview">Проверить команду</string>
+    <string name="tool_run">Выполнить</string>
+    <string name="tool_open">Открыть приложение</string>
+    <string name="tool_approval">Подтверди действие</string>
+    <string name="tool_apps">Найденные приложения</string>
+    <string name="tool_local">Действия требуют твоего подтверждения. Команды и названия приложений не попадают в чат с ИИ.</string>
+    <string name="tool_empty">Не нашлось команды или приложения. Выбери пример или введи часть названия приложения.</string>
+    <string name="tool_retry">Попробовать снова</string>
+    <string name="tool_timer">Таймер на 5 минут</string>
+    <string name="tool_alarm">Будильник на 07:30</string>
+    <string name="tool_volume" formatted="false">Громкость 40%</string>
+    <string name="tool_map">На карте Москва</string>
+    <string name="tool_example">Примеры команд</string>
+    <string name="tool_calc_summary">Проценты, выражения и история</string>
+    <string name="tool_notes_summary">Записи на устройстве и поиск по ним</string>
+    <string name="tool_macro_summary">Подключение и запуск своих макросов</string>
+</resources>

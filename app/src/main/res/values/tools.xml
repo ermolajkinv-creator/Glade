@@ -1,0 +1,27 @@
+<resources>
+    <string name="close">Close</string>
+    <string name="failed">Could not complete the action. Check that the app is installed and available.</string>
+    <string name="tool_title">Tools</string>
+    <string name="tool_back">Back</string>
+    <string name="tool_query">Command or app name</string>
+    <string name="tool_preview">Preview action</string>
+    <string name="tool_run">Run</string>
+    <string name="tool_open">Open app</string>
+    <string name="tool_approval">Review action</string>
+    <string name="tool_apps">Matching apps</string>
+    <string name="tool_local">Only you can confirm actions here. Commands and app names stay out of AI chat.</string>
+    <string name="tool_empty">No matching command or app. Try an example or type part of an app name.</string>
+    <string name="tool_retry">Try again</string>
+    <string name="tool_timer">Timer for 5 minutes</string>
+    <string name="tool_alarm">Alarm at 07:30</string>
+    <string name="tool_wifi" translatable="false">Wi-Fi</string>
+    <string name="tool_volume" formatted="false">Volume 40%</string>
+    <string name="tool_map">Map London</string>
+    <string name="tool_example">Try a command</string>
+    <string name="tool_calc" translatable="false">TerraCalculator</string>
+    <string name="tool_notes" translatable="false">TerraNotes</string>
+    <string name="tool_macro" translatable="false">MacroDroid</string>
+    <string name="tool_calc_summary">Percentages, expressions and history</string>
+    <string name="tool_notes_summary">Write and search notes on this device</string>
+    <string name="tool_macro_summary">Connect and run your macros</string>
+</resources>

@@ -1,0 +1,22 @@
+<resources>
+    <string name="pocket_calculator">Калькулятор</string>
+    <string name="pocket_expression">Выражение</string>
+    <string name="pocket_invalid">Проверь выражение. Делить на ноль нельзя.</string>
+    <string name="pocket_limit">До %1$d символов.</string>
+    <string name="pocket_clear">Очистить</string>
+    <string name="pocket_backspace">Стереть символ</string>
+    <string name="pocket_history">История</string>
+    <string name="pocket_copy">Копировать</string>
+    <string name="pocket_copied">Скопировано</string>
+    <string name="pocket_notes">Заметки</string>
+    <string name="pocket_new">Новая заметка</string>
+    <string name="pocket_search">Поиск по заметкам</string>
+    <string name="pocket_empty">Заметки сохраняются только на этом устройстве.</string>
+    <string name="pocket_no_results">По этому запросу заметок нет.</string>
+    <string name="pocket_text">Текст заметки</string>
+    <string name="pocket_hint">Первая строка станет заголовком.</string>
+    <string name="pocket_save">Сохранить</string>
+    <string name="pocket_confirm">Удалить заметку?</string>
+    <string name="pocket_keep">Оставить</string>
+    <string name="pocket_delete">Удалить</string>
+</resources>

@@ -1,0 +1,35 @@
+<resources>
+    <string name="pad_editor">Code editor</string>
+    <string name="pad_changes">Review changes</string>
+    <string name="pad_file">File name</string>
+    <string name="pad_code">Code</string>
+    <string name="pad_task">Task</string>
+    <string name="pad_task_hint">What would you like to change?</string>
+    <string name="pad_explain">Explain</string>
+    <string name="pad_review">Find bugs</string>
+    <string name="pad_improve">Improve</string>
+    <string name="pad_complete">Complete</string>
+    <string name="pad_explain_prompt">Explain this code step by step and give an example.</string>
+    <string name="pad_review_prompt">Review this code for bugs. Give a failing example and a fix. If a change is needed, include the complete corrected file in one fenced code block.</string>
+    <string name="pad_improve_prompt">Improve readability while preserving behavior. Return the complete file in one fenced code block. Briefly explain the changes.</string>
+    <string name="pad_complete_prompt">Write or complete the code for this task. Return the complete file in one fenced code block.</string>
+    <string name="pad_save">Save</string>
+    <string name="pad_ask">Ask</string>
+    <string name="pad_copy">Copy</string>
+    <string name="pad_copied">Code copied</string>
+    <string name="pad_undo">Restore previous</string>
+    <string name="pad_apply">Apply</string>
+    <string name="pad_replace">Replace code</string>
+    <string name="pad_cancel">Cancel</string>
+    <string name="pad_close">Close</string>
+    <string name="pad_revert_hint">Save to keep the restored version.</string>
+    <string name="pad_confirm">Replace the entire contents of %1$s? Check that the suggestion includes everything you want to keep.</string>
+    <string name="pad_discard">Discard edits?</string>
+    <string name="pad_leave">Discard</string>
+    <string name="pad_unchanged">No changes</string>
+    <string name="pad_invalid_name">Enter a name of up to 64 characters.</string>
+    <string name="pad_invalid_code">The editor accepts up to 12,000 characters. The code was not changed.</string>
+    <string name="pad_too_long">The full request is %1$d characters. Shorten it to 2,048 to ask the model. You can still save the file locally.</string>
+    <string name="pad_chars">Request · %1$d / 2,048</string>
+    <string name="pad_change_counts">Added %1$d · Removed %2$d</string>
+</resources>

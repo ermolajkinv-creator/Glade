@@ -1,0 +1,29 @@
+<resources>
+    <string name="model_title">Модель на устройстве</string>
+    <string name="model_storage">%1$s в памяти приложения</string>
+    <string name="model_delete">Удалить модель</string>
+    <string name="model_empty">Нет модели GGUF</string>
+    <string name="model_privacy">После установки модель работает без интернета. Переписка остаётся на устройстве.</string>
+    <string name="model_info">Компактная многоязычная модель от Qwen. Файл загружается с Hugging Face и проверяется по SHA-256.</string>
+    <string name="model_download">Скачать · %1$s</string>
+    <string name="model_import">Импортировать GGUF</string>
+    <string name="model_compatibility">Выбери один файл GGUF v2 или v3. Для запуска нужны совместимая архитектура и достаточно оперативной памяти.</string>
+    <string name="model_install">Установить модель</string>
+    <string name="model_unknown_size">Размер файла неизвестен.</string>
+    <string name="model_traffic">Загрузка расходует трафик. Лучше подключиться к Wi-Fi.</string>
+    <string name="model_trust">Выбирай проверенный источник. TerraCode проверит структуру файла, но не сможет подтвердить его происхождение.</string>
+    <string name="model_replace">После проверки новая модель заменит текущую.</string>
+    <string name="model_remove_prompt">TerraCode удалит локальную копию модели. История чата сохранится.</string>
+    <string name="model_removing">Удаление модели…</string>
+    <string name="model_copying">Сохранение файла…</string>
+    <string name="model_verifying">Проверка модели…</string>
+    <string name="model_removed">Модель удалена</string>
+    <string name="model_saved">Модель установлена</string>
+    <string name="model_stop">Отменить загрузку</string>
+    <string name="model_stopped">Загрузка отменена</string>
+    <string name="model_invalid">Проверка не пройдена. Файл загружен не полностью, повреждён или несовместим.</string>
+    <string name="model_download_error">Не удалось загрузить модель. Проверь интернет и свободное место или импортируй файл GGUF.</string>
+    <string name="model_file_error">Нет доступа к файлу. Проверь разрешения и свободное место.</string>
+    <string name="model_space">Не хватает места. Нужно освободить место для файла и ещё 64 МиБ. Поддерживаются файлы до 64 ГиБ.</string>
+    <string name="model_needs_chat">В GGUF нет шаблона диалога. Выбери модель Instruct или Chat с полем tokenizer.chat_template.</string>
+</resources>

@@ -1,0 +1,35 @@
+<resources>
+    <string name="pad_editor">Редактор кода</string>
+    <string name="pad_changes">Проверка изменений</string>
+    <string name="pad_file">Имя файла</string>
+    <string name="pad_code">Код</string>
+    <string name="pad_task">Задача</string>
+    <string name="pad_task_hint">Что нужно изменить?</string>
+    <string name="pad_explain">Объяснить</string>
+    <string name="pad_review">Найти ошибки</string>
+    <string name="pad_improve">Улучшить</string>
+    <string name="pad_complete">Дописать</string>
+    <string name="pad_explain_prompt">Объясни этот код по шагам и приведи пример.</string>
+    <string name="pad_review_prompt">Найди ошибки в коде. Покажи пример сбоя и способ исправления. Если нужны правки, верни исправленный файл целиком в одном блоке кода.</string>
+    <string name="pad_improve_prompt">Сделай код понятнее, сохрани поведение. Верни весь файл в одном блоке кода. Коротко объясни изменения.</string>
+    <string name="pad_complete_prompt">Напиши или дополни код по задаче. Верни файл целиком в одном блоке кода.</string>
+    <string name="pad_save">Сохранить</string>
+    <string name="pad_ask">Спросить</string>
+    <string name="pad_copy">Копировать</string>
+    <string name="pad_copied">Код скопирован</string>
+    <string name="pad_undo">Вернуть версию</string>
+    <string name="pad_apply">Применить</string>
+    <string name="pad_replace">Заменить код</string>
+    <string name="pad_cancel">Отмена</string>
+    <string name="pad_close">Закрыть</string>
+    <string name="pad_revert_hint">Нажми «Сохранить», чтобы оставить восстановленную версию.</string>
+    <string name="pad_confirm">Заменить всё содержимое %1$s? Проверь, что в предложении есть весь нужный код.</string>
+    <string name="pad_discard">Отменить правки?</string>
+    <string name="pad_leave">Не сохранять</string>
+    <string name="pad_unchanged">Изменений нет</string>
+    <string name="pad_invalid_name">Укажи имя длиной до 64 символов.</string>
+    <string name="pad_invalid_code">Редактор вмещает до 12 000 символов. Код остался прежним.</string>
+    <string name="pad_too_long">В запросе %1$d символов. Сократи его до 2048, чтобы спросить модель. Файл можно сохранить целиком на устройстве.</string>
+    <string name="pad_chars">Запрос · %1$d / 2048</string>
+    <string name="pad_change_counts">Добавлено %1$d · Удалено %2$d</string>
+</resources>

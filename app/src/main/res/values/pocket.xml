@@ -1,0 +1,22 @@
+<resources>
+    <string name="pocket_calculator">Calculator</string>
+    <string name="pocket_expression">Expression</string>
+    <string name="pocket_invalid">Check the expression and make sure you are not dividing by zero.</string>
+    <string name="pocket_limit">Use up to %1$d characters.</string>
+    <string name="pocket_clear">Clear</string>
+    <string name="pocket_backspace">Backspace</string>
+    <string name="pocket_history">History</string>
+    <string name="pocket_copy">Copy</string>
+    <string name="pocket_copied">Copied</string>
+    <string name="pocket_notes">Notes</string>
+    <string name="pocket_new">New note</string>
+    <string name="pocket_search">Search notes</string>
+    <string name="pocket_empty">Your notes stay on this device.</string>
+    <string name="pocket_no_results">No notes match this search.</string>
+    <string name="pocket_text">Note</string>
+    <string name="pocket_hint">The first line becomes the title.</string>
+    <string name="pocket_save">Save</string>
+    <string name="pocket_confirm">Delete this note?</string>
+    <string name="pocket_keep">Keep</string>
+    <string name="pocket_delete">Delete</string>
+</resources>

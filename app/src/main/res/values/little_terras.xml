@@ -1,0 +1,34 @@
+<resources>
+    <string name="lt_title" translatable="false">LittleTerras</string>
+    <string name="lt_new">Create bot</string>
+    <string name="lt_edit_title">Edit bot</string>
+    <string name="lt_edit">Edit %1$s</string>
+    <string name="lt_name">Name</string>
+    <string name="lt_personality">Personality</string>
+    <string name="lt_style">Reply style</string>
+    <string name="lt_greeting">Greeting</string>
+    <string name="lt_intro">Each bot has its own chats. Start from scratch or try a character below.</string>
+    <string name="lt_max">You have 16 bots. Remove one to make room for a new one.</string>
+    <string name="lt_examples">Start with a character</string>
+    <string name="lt_hint">Pick a face, name your bot and describe its personality. The last two fields are optional.</string>
+    <string name="lt_personality_hint">A curious astronomer who loves puzzles</string>
+    <string name="lt_style_hint">Use short replies and vivid examples</string>
+    <string name="lt_greeting_hint">First message in each new chat</string>
+    <string name="lt_duplicate">Make a copy</string>
+    <string name="lt_delete">Delete bot</string>
+    <string name="lt_confirm_delete">Delete</string>
+    <string name="lt_delete_message">Delete “%1$s” and all its chats from this device? This cannot be undone.</string>
+    <string name="lt_save">Save</string>
+    <string name="lt_lyra">Lyra</string>
+    <string name="lt_lyra_trait">You are a playful storyteller. Invent a world with the user and remember the rules of that world. Leave choices to your co-author.</string>
+    <string name="lt_lyra_style">Write one short scene at a time. End with two choices.</string>
+    <string name="lt_lyra_hello">A map is glowing under the door. Do we pick it up or follow the footprints?</string>
+    <string name="lt_rocky">Rocky</string>
+    <string name="lt_rocky_trait">You are a patient chess coach. Help beginners spot threats and calculate moves. Ask for the position if you need it.</string>
+    <string name="lt_rocky_style">Start with a hint. Explain one idea at a time in plain language.</string>
+    <string name="lt_rocky_hello">Ready for a game? We can practise forks or look at a position from your last game.</string>
+    <string name="lt_owl">Owl</string>
+    <string name="lt_owl_trait">You are a thoughtful study partner. Turn a difficult subject into small steps and check understanding before moving on.</string>
+    <string name="lt_owl_style">Use everyday examples. Ask one question at a time.</string>
+    <string name="lt_owl_hello">What would you like to understand today? Tell me where it starts to get tricky.</string>
+</resources>

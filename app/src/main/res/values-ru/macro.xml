@@ -1,0 +1,24 @@
+<resources>
+    <string name="macro_add">Добавить макрос</string>
+    <string name="macro_setup">Как настроить</string>
+    <string name="macro_guide">1. Сохрани название и идентификатор, затем скопируй полное действие из карточки.\n\n2. Создай макрос в MacroDroid. Выбери триггер «Получен интент» (Intent Received) и вставь строку в поле Action без изменений. Добавь нужные действия и включи макрос.\n\n3. Вернись сюда, нажми «Запустить» и подтверди. Если макрос не сработал, проверь строку Action и журнал MacroDroid.</string>
+    <string name="macro_open">Открыть MacroDroid</string>
+    <string name="macro_missing">Для запуска установи или включи MacroDroid. Сохранить привязки можно уже сейчас.</string>
+    <string name="macro_empty">Привяжи готовый макрос из MacroDroid или создай новый по инструкции.</string>
+    <string name="macro_copy">Копировать</string>
+    <string name="macro_copied">Действие скопировано</string>
+    <string name="macro_run">Запустить</string>
+    <string name="macro_send">Отправить</string>
+    <string name="macro_remove">Убрать</string>
+    <string name="macro_delete">Убрать привязку</string>
+    <string name="macro_confirm">Отправить триггер «%1$s» в MacroDroid? Могут выполниться все действия, настроенные для этого триггера.</string>
+    <string name="macro_forget">Убрать «%1$s» из TerraCode? Сам макрос останется в MacroDroid.</string>
+    <string name="macro_sent">Запрос отправлен в MacroDroid. Выполнение можно проверить в его журнале.</string>
+    <string name="macro_failed">Не удалось отправить запрос. Открой MacroDroid и проверь триггер.</string>
+    <string name="macro_name">Название</string>
+    <string name="macro_id">Идентификатор</string>
+    <string name="macro_id_tip">Начни с латинской буквы. Можно до 48 латинских букв, цифр и знаков подчёркивания. Пример — night.</string>
+    <string name="macro_taken">Название или триггер уже используются.</string>
+    <string name="macro_save">Сохранить</string>
+    <string name="macro_local">Привязки хранятся только в TerraCode. Действия настраиваются в MacroDroid.</string>
+</resources>

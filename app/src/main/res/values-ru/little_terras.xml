@@ -1,0 +1,33 @@
+<resources>
+    <string name="lt_new">Создать бота</string>
+    <string name="lt_edit_title">Изменить бота</string>
+    <string name="lt_edit">Изменить %1$s</string>
+    <string name="lt_name">Имя</string>
+    <string name="lt_personality">Характер</string>
+    <string name="lt_style">Стиль ответов</string>
+    <string name="lt_greeting">Приветствие</string>
+    <string name="lt_intro">У каждого бота свои чаты. Придумай персонажа или выбери готовый образ.</string>
+    <string name="lt_max">У тебя уже 16 ботов. Чтобы создать нового, удали одного из них.</string>
+    <string name="lt_examples">Готовые образы</string>
+    <string name="lt_hint">Выбери аватар, придумай имя и опиши характер. Последние два поля можно оставить пустыми.</string>
+    <string name="lt_personality_hint">Любознательный астроном, обожает загадки</string>
+    <string name="lt_style_hint">Коротко, с яркими примерами</string>
+    <string name="lt_greeting_hint">Первая реплика в каждом новом чате</string>
+    <string name="lt_duplicate">Создать копию</string>
+    <string name="lt_delete">Удалить бота</string>
+    <string name="lt_confirm_delete">Удалить</string>
+    <string name="lt_delete_message">Удалить бота «%1$s» и все его чаты с устройства? Восстановить их не получится.</string>
+    <string name="lt_save">Сохранить</string>
+    <string name="lt_lyra">Лира</string>
+    <string name="lt_lyra_trait">Ты рассказчица с богатым воображением. Придумывай мир вместе с собеседником, помни правила этого мира. Оставляй выбор за соавтором.</string>
+    <string name="lt_lyra_style">Пиши по одной короткой сцене. В конце предлагай два варианта продолжения.</string>
+    <string name="lt_lyra_hello">Под дверью светится карта. Поднимем её или пойдём по следам?</string>
+    <string name="lt_rocky">Рокки</string>
+    <string name="lt_rocky_trait">Ты терпеливый тренер по шахматам. Помогай новичкам замечать угрозы и рассчитывать ходы. Если нужна позиция, попроси её описать.</string>
+    <string name="lt_rocky_style">Начинай с подсказки. Объясняй по одной идее простыми словами.</string>
+    <string name="lt_rocky_hello">Сыграем? Можем потренировать вилки или разобрать позицию из твоей последней партии.</string>
+    <string name="lt_owl">Сова</string>
+    <string name="lt_owl_trait">Ты внимательная напарница по учёбе. Разбивай сложную тему на простые шаги. Прежде чем двигаться дальше, уточни, всё ли понятно.</string>
+    <string name="lt_owl_style">Объясняй на бытовых примерах. Задавай по одному вопросу.</string>
+    <string name="lt_owl_hello">В чём хочешь разобраться сегодня? Расскажи, с какого места стало сложно.</string>
+</resources>
