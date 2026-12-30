@@ -57,8 +57,10 @@ internal fun Workspace(
     val infoScroll = rememberScrollState()
     val edge = with(LocalDensity.current) { 50.dp.toPx() }
     var options by remember { mutableStateOf(false) }
+    val tools = LocalTerraTools.current
     val invoke by rememberUpdatedState<(HomeAction) -> Unit> { action ->
         when (action) {
+            HomeAction.TERRACODE, HomeAction.CALCULATOR, HomeAction.NOTES -> tools(action)
             HomeAction.APPS -> show(ALL_APPS)
             HomeAction.SEARCH -> search()
             HomeAction.STYLE -> editStyle()
@@ -105,7 +107,12 @@ internal fun Workspace(
             }
         }
     }
-    val press = Modifier.pointerInput(drag, style.doubleTap) {
+    val press = Modifier.pointerInput(drag) {
+        var dx = 0f
+        detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = {
+            if (dx > 62.dp.toPx() && !drag.moving && !options) invoke(HomeAction.TERRACODE)
+        }) { _, delta -> dx += delta }
+    }.pointerInput(drag, style.doubleTap) {
         detectTapGestures(onLongPress = { options = true },
             onDoubleTap = if (style.doubleTap == HomeAction.NONE) null else { _ -> invoke(style.doubleTap) })
     }
@@ -145,7 +152,9 @@ internal fun Workspace(
         }
     }
 
-    Box(Modifier.fillMaxSize().bloomBackdrop(style.backdrop, bloom)
+    val depth = LocalDepth.current
+    Box(Modifier.fillMaxSize().depthLayer(depth, wallpaper = true).bloomBackdrop(style.backdrop, bloom))
+    Box(Modifier.fillMaxSize().depthLayer(depth, wallpaper = false)
         .nestedScroll(overscroll).pointerInput(drag) {
             var distance = 0f
             detectVerticalDragGestures(onDragStart = { distance = 0f },
@@ -163,7 +172,7 @@ internal fun Workspace(
                     if (state.desktop.widgets.isEmpty() && !compact) {
                         if (style.header == Header.GLANCE) {
                             // Leave room for the entire widget action above a tabletop hinge.
-                            val face = (height - 174.dp).coerceIn(100.dp, 174.dp)
+                            val face = (height - 210.dp).coerceIn(84.dp, 174.dp)
                             Spacer(Modifier.height(if (height < 400.dp) 14.dp else 32.dp))
                             BloomClock(Modifier.size(face),
                                 bloom.light, bloom.dark, bloom.ink)
@@ -196,21 +205,31 @@ internal fun Workspace(
             PixelDock(state, byId, model, drag, show, search)
         }
     }
-    if (options) HomeOptions({ options = false }, editStyle, pickWidget, show)
+    if (options) HomeOptions({ options = false }, editStyle, pickWidget, show, state.canUndo) {
+        model.undoDesktop()
+        context.notifyUser(R.string.undo_done)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeOptions(close: () -> Unit, style: () -> Unit, widget: () -> Unit, show: (Int) -> Unit) {
+private fun HomeOptions(close: () -> Unit, style: () -> Unit, widget: () -> Unit,
+                        show: (Int) -> Unit, canUndo: Boolean, undo: () -> Unit) {
+    val tools = LocalTerraTools.current
+    val locked = LocalAppearance.current.lockLayout
     ModalBottomSheet(onDismissRequest = close) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
             Text(stringResource(R.string.home_options), style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(start = 12.dp, bottom = 12.dp))
             DropdownMenuItem(text = { Text(stringResource(R.string.style)) },
                 leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { close(); style() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.widget_heading)) },
+            DropdownMenuItem(text = { Text("TerraCode") },
+                leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { close(); tools(HomeAction.TERRACODE) })
+            if (!locked && canUndo) DropdownMenuItem(text = { Text(stringResource(R.string.undo_move)) },
+                leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { close(); undo() })
+            if (!locked) DropdownMenuItem(text = { Text(stringResource(R.string.widget_heading)) },
                 leadingIcon = { Icon(Icons.Default.AddCircle, null) }, onClick = { close(); widget() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.pin)) },
+            if (!locked) DropdownMenuItem(text = { Text(stringResource(R.string.pin)) },
                 leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { close(); show(ADD_HOME) })
         }
     }
@@ -233,7 +252,7 @@ private fun BloomHeader(state: LauncherState, colors: BloomColors, editStyle: ()
             verticalAlignment = Alignment.CenterVertically) {
             val face = Modifier.weight(1f, fill = false).sizeIn(maxWidth = 154.dp).aspectRatio(1f)
             BloomClock(face, colors.light, colors.dark, colors.ink)
-            BloomBattery(state.battery, face, colors.light, colors.dark, colors.ink)
+            if (LocalAppearance.current.showBattery) BloomBattery(state.battery, face, colors.light, colors.dark, colors.ink)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalIconButton(onClick = editStyle, colors = buttons) {
                     Icon(Icons.Default.Settings, stringResource(R.string.style))
@@ -279,7 +298,7 @@ private fun ClockPanel(state: LauncherState, compact: Boolean, editStyle: () -> 
                 if (!compact) {
                     Text(date, style = MaterialTheme.typography.titleMedium, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
-                    state.battery?.let {
+                    if (LocalAppearance.current.showBattery) state.battery?.let {
                         Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             LinearProgressIndicator(progress = { it }, modifier = Modifier.width(48.dp),
@@ -313,14 +332,14 @@ private fun WidgetPanel(placed: PlacedWidget, index: Int, count: Int, widgets: W
     Box(modifier.fillMaxWidth().padding(top = 12.dp).clip(LocalAppearance.current.panelShape())
         .background(scheme.surfaceContainer.copy(alpha = .92f))) {
         HostedWidget(widgets, id, Modifier.fillMaxWidth().height(height))
-        Box(Modifier.align(Alignment.TopEnd)) {
+        if (!LocalAppearance.current.lockLayout) Box(Modifier.align(Alignment.TopEnd)) {
             FilledTonalIconButton(onClick = { menu = true }) {
                 Icon(Icons.Default.MoreVert, stringResource(R.string.edit_widget))
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 fun change(transform: (Desktop) -> Desktop) {
                     menu = false
-                    model.editDesktop(transform)
+                    model.editDesktop(change = transform)
                 }
                 DropdownMenuItem(text = { Text(stringResource(R.string.taller)) },
                     enabled = placed.height < 400, onClick = { change { it.resize(id, placed.height + 48) } })
@@ -353,10 +372,12 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
     val scheme = MaterialTheme.colorScheme
     val home = state.desktop
     val tinted = style.backdrop != Backdrop.SYSTEM
-    val labelInk = if (tinted) style.backdrop.colors().ink else Color.White
-    val labelStyle = if (tinted) MaterialTheme.typography.labelMedium.copy(
-        fontWeight = FontWeight.Bold, shadow = Shadow(Color.White.copy(alpha = .94f), Offset.Zero, 3f)
-    ) else MaterialTheme.typography.labelMedium
+    val labelInk = style.labelColor?.asColor() ?: if (tinted) style.backdrop.colors().ink else Color.White
+    val highlight = labelInk.readableText()
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(
+        fontWeight = if (style.boldLabels) FontWeight.Bold else FontWeight.Normal,
+        shadow = Shadow(highlight.copy(alpha = .72f), Offset.Zero, 3f)
+    )
     val context = LocalContext.current
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -366,7 +387,8 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
             if (drag.moving && home.cells.isNotEmpty()) 1 else 0)
             .coerceAtMost(ceil(MAX_CELLS / columns.toDouble()).toInt())
         val rowHeight = with(density) {
-            (fitted.size.dp + if (style.labels) 34.dp else 16.dp).roundToPx()
+            (fitted.size.dp + style.rowGap.dp + if (style.labels)
+                maxOf(34.dp, (style.labelSize + 4).sp.toDp() + 14.dp) else 16.dp).roundToPx()
         }
         val step = constraints.maxWidth.toFloat() / columns
         val tileWidth = maxWidth / columns
@@ -376,7 +398,7 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
         Box(Modifier.fillMaxWidth().height(tileHeight * rows).onGloballyPositioned {
             drag.grid = DropGrid(it.positionInRoot(), it.size.width, rowHeight, columns, rows)
         }) {
-            if (home.cells.isEmpty() && !drag.moving && home.widgets.isEmpty()) {
+            if (!style.lockLayout && home.cells.isEmpty() && !drag.moving && home.widgets.isEmpty()) {
                 FilledTonalButton(onClick = { show(ADD_HOME) },
                     modifier = Modifier.align(if (LocalSplit.current.info != null) Alignment.TopCenter
                         else Alignment.BottomCenter).padding(vertical = 12.dp),
@@ -403,6 +425,7 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
                 }, tween(style.motion.duration(145)), label = "Drop")
                 var menu by remember { mutableStateOf(false) }
                 val entry = byId[item.key]
+                val launch = rememberLauncher(entry, model)
                 val title = if (item.folder) item.title.ifBlank { stringResource(R.string.folder) }
                     else entry?.caption(state.edits) ?: item.key.substringBefore('/')
                 Box(Modifier.offset { pos }.size(tileWidth, tileHeight).graphicsLayer {
@@ -413,9 +436,12 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
                     Column(Modifier.fillMaxSize()
                         .desktopGesture(drag, Held(item.key, cell, item.folder), click = {
                             if (item.folder) openFolder(cell)
-                            else if (entry != null) context.launchApp(entry, model)
+                            else if (entry != null) launch()
                             else menu = true
-                        }, menu = { menu = true }),
+                        }, menu = {
+                            if (style.lockLayout && item.folder) context.notifyUser(R.string.home_locked)
+                            else menu = true
+                        }),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center) {
                         CompositionLocalProvider(LocalAppearance provides fitted) {
@@ -428,31 +454,27 @@ private fun DesktopGrid(state: LauncherState, model: LauncherViewModel, drag: De
                         if (style.labels) {
                             Spacer(Modifier.height(4.dp))
                             Text(title, Modifier.padding(horizontal = 1.dp)
-                                .then(when (style.backdrop) {
-                                    Backdrop.SYSTEM -> Modifier.background(
-                                        Color.Black.copy(alpha = .54f), CircleShape).padding(horizontal = 6.dp, vertical = 2.dp)
-                                    Backdrop.MIST -> Modifier.background(
-                                        Color.White.copy(alpha = .42f), CircleShape).padding(horizontal = 4.dp, vertical = 1.dp)
-                                    else -> Modifier
-                                }),
+                                .then(if (style.labelPills) Modifier.background(highlight.copy(
+                                    alpha = if (tinted) .42f else .62f), CircleShape)
+                                    .padding(horizontal = 4.dp, vertical = 1.dp) else Modifier),
                                 color = labelInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = labelStyle, fontSize = style.labelSize.sp, lineHeight = (style.labelSize + 4).sp)
                         }
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (!item.folder && entry != null) IconEditAction(entry.id) { menu = false }
-                        if (item.folder) {
+                        if (!style.lockLayout && item.folder) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.edit_folder)) }, onClick = {
                                 menu = false
                                 openFolder(cell)
                             })
                         }
-                        DropdownMenuItem(text = { Text(stringResource(
+                        if (!style.lockLayout) DropdownMenuItem(text = { Text(stringResource(
                             if (item.folder) R.string.add_to_folder else R.string.make_folder)) }, onClick = {
                             menu = false
                             show(addToFolder(cell))
                         })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.unpin)) }, onClick = {
+                        if (!style.lockLayout) DropdownMenuItem(text = { Text(stringResource(R.string.unpin)) }, onClick = {
                             menu = false
                             model.editDesktop { it.copy(cells = it.cells - cell) }
                         })

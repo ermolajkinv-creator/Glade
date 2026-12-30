@@ -27,6 +27,7 @@ internal data class LauncherState(
     val desktop: Desktop = Desktop(),
     val expanded: Desktop = desktop,
     val edits: Map<String, AppStyle> = emptyMap(),
+    val canUndo: Boolean = false,
     val apps: List<AppEntry> = emptyList(),
     val slots: List<String?> = List(SLOT_COUNT) { null },
     val recent: List<String> = emptyList(),
@@ -67,6 +68,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private val savedStyle = Appearance.decode(prefs.getString("appearance", null))
     private val cover = Desktop.decode(layout.getString("layout", null))
     private var inner = false
+    private var beforeEdit: Pair<Desktop, Desktop>? = null
     private val mutable = MutableStateFlow(LauncherState(
         desktop = cover,
         expanded = layout.getString("expanded", null)?.let { Desktop.decode(it).mirrorContent(cover) } ?: cover,
@@ -96,7 +98,9 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
                 Intent.ACTION_PACKAGE_REMOVED -> {
                     if (!intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
                         intent.data?.schemeSpecificPart?.let { pkg ->
-                            editDesktop { current ->
+                            beforeEdit = null
+                            mutable.update { it.copy(canUndo = false) }
+                            editDesktop(record = false) { current ->
                                 current.cells.values.flatMap { it.apps }
                                     .filter { it.substringBefore('/') == pkg }
                                     .fold(current) { home, id -> home.without(id) }
@@ -187,19 +191,33 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     // Workspace actions, including widget results, always run on the main thread.
     // apply() updates the shared in-memory snapshot before queuing the disk write.
     @androidx.annotation.MainThread
-    internal fun editDesktop(change: (Desktop) -> Desktop): Boolean {
+    internal fun editDesktop(record: Boolean = true, change: (Desktop) -> Desktop): Boolean {
         val snapshot = state.value
         val old = if (inner) snapshot.expanded else snapshot.desktop
         val updated = change(old)
         if (updated == old) return false
         val outer = if (inner) snapshot.desktop.mirrorContent(updated) else updated
         val expanded = if (inner) updated else snapshot.expanded.mirrorContent(updated)
+        // Never restore deleted widget IDs or undo an uninstall.
+        beforeEdit = if (record && old.widgets.map { it.id }.toSet() == updated.widgets.map { it.id }.toSet())
+            snapshot.desktop to snapshot.expanded else null
+        storeBoards(outer, expanded)
+        return true
+    }
+
+    @androidx.annotation.MainThread
+    internal fun undoDesktop() {
+        val (outer, expanded) = beforeEdit ?: return
+        beforeEdit = null
+        storeBoards(outer, expanded)
+    }
+
+    private fun storeBoards(outer: Desktop, expanded: Desktop) {
         layout.edit {
             putString("layout", outer.encode())
             putString("expanded", expanded.encode())
         }
-        mutable.update { it.copy(desktop = outer, expanded = expanded) }
-        return true
+        mutable.update { it.copy(desktop = outer, expanded = expanded, canUndo = beforeEdit != null) }
     }
 
     @androidx.annotation.MainThread

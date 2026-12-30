@@ -93,10 +93,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val base by model.state.collectAsStateWithLifecycle()
             var editor by rememberSaveable(reset) { mutableStateOf<String?>(null) }
+            var tool by rememberSaveable(reset) { mutableStateOf<HomeAction?>(null) }
+            val scene = remember(reset) { MotionScene() }
             GladeTheme(base.appearance) {
                 FoldWindow(this@MainActivity, base.appearance) {
-                    CompositionLocalProvider(LocalEdits provides base.edits, LocalEditIcon provides { editor = it }) {
-                        Home(base)
+                    CompositionLocalProvider(LocalEdits provides base.edits, LocalEditIcon provides { editor = it },
+                        LocalScene provides scene, LocalTerraTools provides { tool = it }) {
+                        Home(base, tool != null)
+                        tool?.let { TerraPanel(it, base, model) { tool = null } }
                         val selected = editor
                         if (selected != null) {
                             val entry = base.apps.find { it.id == selected }
@@ -110,7 +114,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Home(base: LauncherState) {
+    private fun Home(base: LauncherState, assistant: Boolean) {
         val inner = LocalInner.current
         val state = if (inner) base.copy(desktop = base.expanded) else base
         SideEffect { model.display(inner) }
@@ -128,6 +132,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         fun show(target: Int) {
+            if (target != ALL_APPS && state.appearance.lockLayout) {
+                notifyUser(R.string.home_locked)
+                return
+            }
             searching = false
             slot = target
             concealed = false
@@ -179,13 +187,21 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(inner, areas) {
             if (drag.moving) drag.cancel()
         }
-        BackHandler(enabled = isHome || drawer || drag.moving) {
-            if (drag.moving) drag.cancel() else drawer = false
+        BackHandler(enabled = isHome || drawer || drag.moving || activeFolder >= 0) {
+            when {
+                drag.moving -> drag.cancel()
+                activeFolder >= 0 -> folder = -1
+                else -> drawer = false
+            }
         }
-        val motion = state.appearance.motion
-        Workspace(state, model, drag, widgets, widgetAdded,
-            editStyle = { styling = true }, pickWidget = { picking = true },
-            show = ::show, search = { show(ALL_APPS); searching = true }, openFolder = { folder = it })
+        val style = state.appearance
+        val launch = launchHandler(model)
+        SceneLayers((drawer && !concealed) || assistant, activeFolder >= 0) {
+            Workspace(state, model, drag, widgets, widgetAdded,
+                editStyle = { styling = true }, pickWidget = {
+                    if (style.lockLayout) notifyUser(R.string.home_locked) else picking = true
+                }, show = ::show, search = { show(ALL_APPS); searching = true }, openFolder = { folder = it })
+        }
         // Keep the initiating pointer target mounted until the gesture ends.
         // A second Dialog window would cancel the pointer as the drawer closes.
         if (areas.info != null && drawer && !concealed) {
@@ -196,20 +212,14 @@ class MainActivity : ComponentActivity() {
             visible = drawer,
             modifier = Modifier.fillMaxSize().pane(areas.apps)
                 .graphicsLayer { alpha = if (concealed) 0f else 1f },
-            enter = when (motion) {
-                Motion.OFF -> EnterTransition.None
-                Motion.FAST -> fadeIn(tween(100)) + slideInVertically(tween(140)) { it / 6 }
-                Motion.STANDARD -> fadeIn(tween(170)) + slideInVertically(spring(.88f, 390f)) { it / 2 }
-            },
-            exit = if (motion == Motion.OFF) ExitTransition.None else
-                fadeOut(tween(motion.duration(150))) + slideOutVertically(tween(motion.duration(200))) { it / 4 }
+            enter = style.drawerEnter(), exit = style.drawerExit()
         ) {
             Drawer(state, model, drag, activeSlot, searching, dismiss = { drawer = false },
                 pin = { add(it) }) { entry ->
                 when {
                     activeSlot >= 0 -> model.setFavorite(activeSlot, entry)
                     entry == null -> Unit
-                    activeSlot == ALL_APPS -> launchApp(entry, model)
+                    activeSlot == ALL_APPS -> launch(entry)
                     activeSlot == ADD_HOME -> add(entry)
                     else -> add(entry, addCell)
                 }
@@ -220,7 +230,7 @@ class MainActivity : ComponentActivity() {
         when {
             styling -> StyleSheet(state, model) { styling = false }
             picking -> WidgetPicker(widgets) { picking = false }
-            activeFolder >= 0 -> FolderDialog(state, model, activeFolder, close = { folder = -1 },
+            else -> FolderLayer(state, model, activeFolder, close = { folder = -1 },
                 add = { show(addToFolder(activeFolder)); folder = -1 })
         }
     }
@@ -255,15 +265,9 @@ internal fun Motion.duration(ms: Int) = when (this) {
     Motion.STANDARD -> ms
 }
 
-internal fun Context.launchApp(entry: AppEntry, model: LauncherViewModel) {
-    if (open(Intent.makeMainActivity(entry.component).addFlags(
-        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-    ))) model.launched(entry.id)
-}
-
-internal fun Context.open(intent: Intent): Boolean {
+internal fun Context.open(intent: Intent, options: Bundle? = null): Boolean {
     try {
-        startActivity(intent)
+        startActivity(intent, options)
         return true
     } catch (_: android.content.ActivityNotFoundException) {
         notifyUser(R.string.failed)
@@ -281,20 +285,26 @@ internal fun Modifier.iconTile(dp: Int) = sizeIn(maxWidth = dp.dp, maxHeight = d
 internal fun AppIcon(entry: AppEntry, model: LauncherViewModel, description: String?) {
     val style = LocalAppearance.current
     val colors = MaterialTheme.colorScheme
-    val ink = if (style.themed) colors.onPrimaryContainer.toArgb() else null
-    val paper = if (style.themed) colors.primaryContainer.toArgb() else 0
+    val edit = LocalEdits.current[entry.id]
+    val dark = LocalDarkTheme.current
+    val paint = remember(entry.id, style, edit, colors, dark) {
+        style.tileColors(entry.id, edit,
+            Duotone(colors.onPrimaryContainer.toArgb(), colors.primaryContainer.toArgb()), dark)
+    }
+    val ink = paint?.ink
+    val paper = paint?.paper ?: 0
     // Three cached resolutions keep the size slider from triggering a redraw at every step.
     val rasterDp = when {
         style.size <= 56 -> 56
         style.size <= DEFAULT_ICON_DP -> DEFAULT_ICON_DP
         else -> MAX_ICON_DP
     }
-    key(entry, ink, paper, rasterDp) {
-        val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null) {
+    // Keep the previous raster visible while the replacement is tinted on the worker.
+    key(entry.id) {
+        val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, entry, paint, rasterDp) {
             value = model.icon(entry, ink, paper, rasterDp)
         }
         val icon = bitmap
-        val edit = LocalEdits.current[entry.id]
         val mask = edit?.shape?.let { style.copy(shape = it) } ?: style
         val side = style.size * (edit?.scale ?: 100) / 100
         val shape = mask.iconShape()
@@ -305,7 +315,7 @@ internal fun AppIcon(entry: AppEntry, model: LauncherViewModel, description: Str
                     .46f to Color.Transparent, .84f to Color.Black.copy(.13f), 1f to Color.White.copy(.25f))
                 onDrawWithContent { drawContent(); drawRect(reflection) }
             }
-            else if (!style.themed || style.backdrop == Backdrop.SYSTEM) Modifier
+            else if (ink == null || style.backdrop == Backdrop.SYSTEM) Modifier
             else Modifier.drawWithCache {
                 val gloss = Brush.verticalGradient(listOf(
                     Color.White.copy(alpha = .14f), Color.Transparent, Color.Black.copy(alpha = .10f)))
@@ -347,9 +357,14 @@ private fun Drawer(
     LaunchedEffect(query) { grid.scrollToItem(0) }
     val currentDismiss by rememberUpdatedState(dismiss)
     val scheme = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxSize().statusBarsPadding(),
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        color = scheme.surfaceContainer, contentColor = scheme.onSurface) {
+    val surface = style.drawerColor?.asColor() ?: scheme.surfaceContainer
+    var pull by remember { mutableFloatStateOf(0f) }
+    val follow by animateFloatAsState(pull, if (pull == 0f) style.response(160) else snap(), label = "Pull")
+    Surface(Modifier.fillMaxSize().statusBarsPadding().graphicsLayer {
+        translationY = follow
+        scaleX = 1f - .04f * (follow / size.height.coerceAtLeast(1f)).coerceAtMost(1f)
+    }, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        color = surface, contentColor = if (style.drawerColor == null) scheme.onSurface else surface.readableText()) {
         Column(
             Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -357,7 +372,12 @@ private fun Drawer(
             Box(Modifier.fillMaxWidth().height(28.dp).pointerInput(Unit) {
                 var dy = 0f
                 detectVerticalDragGestures(onDragStart = { dy = 0f },
-                    onDragEnd = { if (dy > 32.dp.toPx()) currentDismiss() }) { _, delta -> dy += delta }
+                    onDragCancel = { pull = 0f }, onDragEnd = {
+                        if (dy > 32.dp.toPx()) currentDismiss() else pull = 0f
+                    }) { _, delta ->
+                    dy = (dy + delta).coerceAtLeast(0f)
+                    if (style.motion != Motion.OFF) pull = dy.coerceAtMost(180.dp.toPx())
+                }
             }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(36.dp, 4.dp).background(scheme.outlineVariant, RoundedCornerShape(50)))
             }
@@ -426,7 +446,7 @@ private fun Drawer(
                         if (hasRecent) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 Text(stringResource(R.string.recent), Modifier.padding(start = 8.dp),
-                                    style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                                    style = MaterialTheme.typography.labelLarge, color = if (style.drawerColor == null) scheme.primary else LocalContentColor.current)
                             }
                             items(suggested.take(if (style.drawerList) 3 else columns), key = { "recent-" + it.id }) { entry ->
                                 AppCell(entry, model, drag, fitted, Modifier, pin = { pin(entry) }) { select(entry) }
@@ -481,7 +501,7 @@ private fun AppCell(entry: AppEntry, model: LauncherViewModel, drag: DesktopDrag
             }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.pin)) }, onClick = {
+            if (!style.lockLayout) DropdownMenuItem(text = { Text(stringResource(R.string.pin)) }, onClick = {
                 menu = false
                 pin()
             })

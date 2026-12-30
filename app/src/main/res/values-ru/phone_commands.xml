@@ -1,0 +1,20 @@
+<resources>
+    <string name="phone_timer">Запустить таймер</string>
+    <string name="phone_alarm">Поставить будильник</string>
+    <string name="phone_alarms">Открыть будильники</string>
+    <string name="phone_volume">Установить громкость медиа</string>
+    <string name="phone_quieter">Сделать медиа тише</string>
+    <string name="phone_louder">Сделать медиа громче</string>
+    <string name="phone_volume_panel">Открыть панель громкости</string>
+    <string name="phone_sound">Открыть настройки звука</string>
+    <string name="phone_settings">Открыть настройки телефона</string>
+    <string name="phone_display">Открыть настройки экрана и яркости</string>
+    <string name="phone_wifi">Открыть настройки Wi-Fi</string>
+    <string name="phone_bluetooth">Открыть настройки Bluetooth</string>
+    <string name="phone_battery">Показать расход батареи</string>
+    <string name="phone_applications">Открыть настройки приложений</string>
+    <string name="phone_location">Открыть настройки геолокации</string>
+    <string name="phone_camera">Открыть камеру</string>
+    <string name="phone_dial">Открыть набор номера</string>
+    <string name="phone_map">Открыть в картах</string>
+</resources>

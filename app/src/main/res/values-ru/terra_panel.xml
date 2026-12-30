@@ -1,0 +1,23 @@
+<resources>
+    <string name="tc_hint">Задайте вопрос</string>
+    <string name="tc_talk">Продиктовать команду</string>
+    <string name="tc_send">Разобрать запрос</string>
+    <string name="tc_panel">Быстрые действия</string>
+    <string name="tc_no_voice">На устройстве нет приложения для распознавания речи</string>
+    <string name="tc_respond">Спросить у TerraCode</string>
+    <string name="tc_full">Открыть чат TerraCode</string>
+    <string name="tc_run">Выполнить</string>
+    <string name="tc_help">Выбери команду или задай свой вопрос.</string>
+    <string name="tc_assist">Выбрать помощника Android</string>
+    <string name="tc_back">К командам</string>
+    <string name="tc_input">Команда TerraCode</string>
+    <string name="tc_timer">Таймер 5 минут</string>
+    <string name="tc_volume">Громкость 40%</string>
+    <string name="tc_wifi">Открой Wi-Fi</string>
+    <string name="tc_alarm">Будильник 7:30</string>
+    <string name="tc_mistake">Не удалось выполнить команду на этом устройстве</string>
+    <string name="tc_chathint">Приложение не найдено. Задать этот вопрос в чате?</string>
+    <string name="tc_cancel">Закрыть TerraCode</string>
+    <string name="tc_choose">Выбери приложение</string>
+    <string name="tc_chat">Чат</string>
+</resources>

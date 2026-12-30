@@ -74,29 +74,33 @@ internal fun Modifier.desktopGesture(
     val currentMenu by rememberUpdatedState(menu)
     val more = stringResource(R.string.actions)
     val source = remember { MutableInteractionSource() }
+    val scene = LocalScene.current
     val style = LocalAppearance.current
     val bounce = if (style.iconBounce && style.motion != Motion.OFF) {
         val pressed by source.collectIsPressedAsState()
         val scale by animateFloatAsState(if (pressed) .91f else 1f,
-            spring(dampingRatio = if (pressed) 1f else .62f,
+            spring(dampingRatio = if (pressed) 1f else style.damping,
                 stiffness = if (style.motion == Motion.FAST) 1600f else 820f), label = "Press")
         Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
     } else Modifier
     this.onGloballyPositioned { anchor.coordinates = it }
         .then(bounce)
-        .clickable(interactionSource = source, indication = LocalIndication.current, onClick = click)
+        .clickable(interactionSource = source, indication = LocalIndication.current) {
+            scene.mark(item.key, anchor.coordinates, item.folder)
+            click()
+        }
         .semantics { onLongClick(more) { currentMenu(); true } }
-        .pointerInput(item, drag) {
+        .pointerInput(item, drag, style.haptic, style.lockLayout) {
             var start = Offset.Zero
             var translated = false
             detectDragGesturesAfterLongPress(
                 onDragStart = { pos ->
                     start = pos
                     translated = false
-                    feedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (style.haptic) feedback.performHapticFeedback(HapticFeedbackType.LongPress)
                 },
                 onDrag = { change, _ ->
-                    if (!translated && (change.position - start).getDistance() > 5.dp.toPx()) {
+                    if (!style.lockLayout && !translated && (change.position - start).getDistance() > 5.dp.toPx()) {
                         translated = true
                         drag.held = item
                     }

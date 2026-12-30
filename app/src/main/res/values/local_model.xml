@@ -1,0 +1,28 @@
+<resources>
+    <string name="model_title">Local model</string>
+    <string name="model_storage">%1$s in app storage</string>
+    <string name="model_delete">Delete model</string>
+    <string name="model_empty">No GGUF installed</string>
+    <string name="model_privacy">After installation the model runs offline. Your chat stays on this device.</string>
+    <string name="model_info">Compact multilingual model by Qwen. The file comes from Hugging Face and is checked with SHA-256.</string>
+    <string name="model_download">Download · %1$s</string>
+    <string name="model_import">Import GGUF</string>
+    <string name="model_compatibility">Use a single GGUF v2 or v3 file. Supported architectures and model sizes depend on the engine and available RAM.</string>
+    <string name="model_install">Install model</string>
+    <string name="model_unknown_size">The file provider did not report a size.</string>
+    <string name="model_traffic">This download uses data. Wi-Fi is recommended.</string>
+    <string name="model_trust">Use a trusted source. The file structure is checked, but its origin cannot be verified.</string>
+    <string name="model_replace">The current model will be replaced after verification.</string>
+    <string name="model_remove_prompt">This deletes the local copy. Your chat history will stay on this device.</string>
+    <string name="model_removing">Deleting model…</string>
+    <string name="model_copying">Saving file…</string>
+    <string name="model_verifying">Verifying model…</string>
+    <string name="model_removed">Model deleted</string>
+    <string name="model_saved">Model installed</string>
+    <string name="model_stop">Cancel transfer</string>
+    <string name="model_stopped">Transfer canceled</string>
+    <string name="model_invalid">Verification failed. The file is incomplete, damaged or unsupported.</string>
+    <string name="model_download_error">Could not download the model. Check your connection and free space, or import a GGUF file.</string>
+    <string name="model_file_error">Could not access the file. Check permissions and free space.</string>
+    <string name="model_space">Not enough storage. Allow room for the new model plus 64 MiB. Maximum file size is 64 GiB.</string>
+</resources>

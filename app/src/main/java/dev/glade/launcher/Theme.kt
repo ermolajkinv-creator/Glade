@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.ColorUtils
 
 internal val LocalAppearance = compositionLocalOf { Appearance() }
+internal val LocalDarkTheme = compositionLocalOf { false }
 
 private fun palette(rgb: Int, dark: Boolean): ColorScheme {
     val hsl = FloatArray(3)
@@ -44,11 +45,15 @@ private fun palette(rgb: Int, dark: Boolean): ColorScheme {
 @Composable
 internal fun GladeTheme(appearance: Appearance, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val dark = when (appearance.tone) {
+        Tone.LIGHT -> false
+        Tone.DARK -> true
+        Tone.SYSTEM -> isSystemInDarkTheme()
+    }
     val scheme = if (appearance.accent == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else remember(appearance.accent, dark) { palette(appearance.accent ?: 0x425CA5, dark) }
-    CompositionLocalProvider(LocalAppearance provides appearance) {
+    CompositionLocalProvider(LocalAppearance provides appearance, LocalDarkTheme provides dark) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }

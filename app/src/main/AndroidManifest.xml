@@ -7,12 +7,25 @@
     <!-- Hosts request binding through the Android widget consent screen. -->
     <uses-permission android:name="android.permission.BIND_APPWIDGET"
         tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_terrak"
         android:label="@string/app_name"
         android:theme="@style/Theme.TerraK">
+        <service android:name=".GgufService" android:exported="false" android:process=":inference" />
+        <activity android:name=".TerraAssistActivity" android:label="TerraCode"
+            android:theme="@style/Theme.TerraK.Assist" android:exported="true"
+            android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize"
+            android:taskAffinity="dev.glade.launcher.terrakassist">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".MainActivity"
             android:resizeableActivity="true"

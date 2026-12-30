@@ -122,13 +122,16 @@ internal fun BloomBattery(charge: Float?, modifier: Modifier, light: Color, dark
     Spacer(modifier.semantics { contentDescription = description }.drawWithCache {
         val d = size.minDimension
         val c = Offset(size.width * .5f, size.height * .5f)
+        // A light hand on a dark clock must not turn the battery face white.
+        val night = ink.luminance() > .5f
+        val shade = if (night) Color.Black else ink
         val face = Brush.verticalGradient(
             0f to lerp(light, dark, .33f),
-            .5f to lerp(dark, ink, .42f),
-            1f to lerp(dark, ink, .72f)
+            .5f to lerp(dark, shade, .42f),
+            1f to lerp(dark, shade, .72f)
         )
-        val highlight = lerp(light, Color.White, .62f)
-        val ring = Brush.verticalGradient(listOf(highlight, light))
+        val highlight = if (night) ink else lerp(light, Color.White, .62f)
+        val ring = Brush.verticalGradient(listOf(highlight, if (night) lerp(light, ink, .64f) else light))
         val stroke = Stroke(width = d * .077f, cap = StrokeCap.Round)
         val start = c - Offset(d * .405f, d * .405f)
         val arcSize = Size(d * .81f, d * .81f)
@@ -143,7 +146,7 @@ internal fun BloomBattery(charge: Float?, modifier: Modifier, light: Color, dark
         val baseline = c.y - (paint.ascent() + paint.descent()) / 2f
         onDrawBehind {
             drawCircle(face, d * .495f, c)
-            drawArc(ink.copy(alpha = .39f), 63f, -306f, false, start, arcSize, style = stroke)
+            drawArc(ink.copy(alpha = if (night) .18f else .39f), 63f, -306f, false, start, arcSize, style = stroke)
             if (progress > 0f) {
                 drawArc(ring, 63f, -306f * progress, false, start, arcSize, style = stroke)
             }

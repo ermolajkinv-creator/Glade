@@ -1,0 +1,35 @@
+<resources>
+    <string name="chat_prompt">Спроси TerraCode</string>
+    <string name="chat_empty">Чем помочь?</string>
+    <string name="chat_welcome">Выбери режим или задай свой вопрос. Ответ появится здесь.</string>
+    <string name="chat_setup">Выбери модель</string>
+    <string name="chat_first">Для ответов нужен AICore или файл GGUF. Вопрос сохранится, пока ты настраиваешь модель.</string>
+    <string name="chat_model">Модели</string>
+    <string name="chat_default">Диалог</string>
+    <string name="chat_ready">К чату</string>
+    <string name="chat_unavailable">На этом устройстве AICore недоступен</string>
+    <string name="chat_aicore">Использовать AICore</string>
+    <string name="chat_nano">Скачать через AICore</string>
+    <string name="chat_loading">Загрузка через AICore…</string>
+    <string name="chat_check">Проверить AICore</string>
+    <string name="chat_checking">Проверяю AICore…</string>
+    <string name="chat_abi">Для файлов GGUF нужна 64-битная система ARM или x86.</string>
+    <string name="chat_gpu">Пробовать GPU первым</string>
+    <string name="chat_cpu">Если Vulkan недоступен, модель запустится на CPU.</string>
+    <string name="chat_failed">Не удалось получить ответ. Проверь модель и свободную память или попробуй более короткий вопрос.</string>
+    <string name="chat_generating">Готовлю ответ…</string>
+    <string name="chat_stop">Остановить</string>
+    <string name="chat_send">Отправить</string>
+    <string name="chat_clear">Очистить чат</string>
+    <string name="chat_forget">Удалить последние сообщения с этого устройства?</string>
+    <string name="chat_cancel">Отмена</string>
+    <string name="chat_intro">Ты TerraCode, помощник в лаунчере TerraK. Отвечай кратко на языке пользователя. Ты отвечаешь текстом. Управление устройством доступно через панель команд, не заявляй, что выполнил действие.</string>
+    <string name="chat_custom">Свой режим</string>
+    <string name="chat_title">Название</string>
+    <string name="chat_rule">Как отвечать</string>
+    <string name="chat_save">Сохранить</string>
+    <string name="chat_remove">Удалить режим</string>
+    <string name="chat_gguf">Использовать GGUF</string>
+    <string name="chat_compact">Ответы генерируются на устройстве. Хранятся последние 12 пар сообщений.</string>
+    <string name="chat_intro_title">Чат на устройстве</string>
+</resources>

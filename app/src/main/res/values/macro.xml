@@ -1,0 +1,24 @@
+<resources>
+    <string name="macro_add">Add macro</string>
+    <string name="macro_setup">Setup</string>
+    <string name="macro_guide">1. Save a name and a trigger ID below, then copy the full action from the saved link.\n\n2. In MacroDroid, create a macro. Choose the Intent Received trigger and paste the action exactly. Add the actions you want and enable the macro.\n\n3. Return here, tap Run and confirm. If nothing happens, check the exact action and the MacroDroid log.</string>
+    <string name="macro_open">Open MacroDroid</string>
+    <string name="macro_missing">Install or enable MacroDroid to run macros. You can save links now.</string>
+    <string name="macro_empty">Link an existing MacroDroid macro or use Setup to create one.</string>
+    <string name="macro_copy">Copy</string>
+    <string name="macro_copied">Action copied</string>
+    <string name="macro_run">Run</string>
+    <string name="macro_send">Send</string>
+    <string name="macro_remove">Remove</string>
+    <string name="macro_delete">Remove link</string>
+    <string name="macro_confirm">Send the trigger for “%1$s” to MacroDroid? All actions configured for it may run.</string>
+    <string name="macro_forget">Remove “%1$s” from TerraK? The macro will stay in MacroDroid.</string>
+    <string name="macro_sent">Request sent to MacroDroid. Check its log to verify execution.</string>
+    <string name="macro_failed">Could not send this request. Open MacroDroid and check the trigger.</string>
+    <string name="macro_name">Name</string>
+    <string name="macro_id">Trigger ID</string>
+    <string name="macro_id_tip">Start with an English letter. Use up to 48 letters, digits or underscores, for example night.</string>
+    <string name="macro_taken">This name or trigger is already linked.</string>
+    <string name="macro_save">Save</string>
+    <string name="macro_local">Links are saved only in TerraK. Configure the actions in MacroDroid.</string>
+</resources>

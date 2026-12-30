@@ -1,10 +1,12 @@
 package dev.glade.launcher
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -12,7 +14,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /** Artwork belongs to this window only. SYSTEM leaves the wallpaper window exposed. */
 internal data class BloomColors(
@@ -28,16 +32,30 @@ private val iris = BloomColors(Color(0xFFEBC4FF), Color(0xFF9575FF), Color(0xFFF
     Color(0xFFF3D6FF), Color(0xFF502783), Color(0xFF210D3D))
 private val tide = BloomColors(Color(0xFFACF7E0), Color(0xFF37BCD2), Color(0xFF6CA8FF),
     Color(0xFFBEFBE9), Color(0xFF07516D), Color(0xFF062835))
+private val aurora = BloomColors(Color(0xFF07152A), Color(0xFF296B9E), Color(0xFF101637),
+    Color(0xFF174268), Color(0xFF241E51), Color(0xFFF3FBFF))
+
 
 @Composable
-internal fun Backdrop.colors(): BloomColors = when (this) {
+internal fun Backdrop.colors(style: Appearance = LocalAppearance.current): BloomColors = when (this) {
     Backdrop.MIST -> mist
+    Backdrop.AURORA -> aurora
+    Backdrop.GRADIENT -> {
+        val top = style.gradientTop.asColor()
+        val bottom = style.gradientBottom.asColor()
+        val middle = lerp(top, bottom, .5f)
+        val ink = middle.readableText()
+        // The dials also use these two tones as faces for the hands and digits.
+        val paper = if (ink == Color.White) Color.Black else Color.White
+        BloomColors(top, middle, bottom, lerp(top, paper, .59f),
+            lerp(bottom, paper, .48f), ink)
+    }
     Backdrop.CORAL -> coral
     Backdrop.IRIS -> iris
     Backdrop.TIDE -> tide
     Backdrop.SYSTEM -> {
         val c = MaterialTheme.colorScheme
-        if (isSystemInDarkTheme()) BloomColors(c.surfaceContainer, c.surfaceVariant, c.surfaceContainerHigh,
+        if (LocalDarkTheme.current) BloomColors(c.surfaceContainer, c.surfaceVariant, c.surfaceContainerHigh,
             c.primary, c.primaryContainer, c.surface) else BloomColors(
             c.surfaceContainer, c.surfaceVariant, c.surfaceContainerHigh, c.primaryContainer, c.primary, c.onPrimaryContainer)
     }
@@ -47,6 +65,9 @@ internal fun Backdrop.colors(): BloomColors = when (this) {
 internal fun Modifier.bloomBackdrop(which: Backdrop, colors: BloomColors): Modifier {
     if (which == Backdrop.SYSTEM) return this
     if (which == Backdrop.MIST) return mistBackdrop()
+    if (which == Backdrop.AURORA) return auroraBackdrop()
+    if (which == Backdrop.GRADIENT) return background(
+        Brush.verticalGradient(listOf(colors.top, colors.bottom)))
     return drawWithCache {
         val w = size.width
         val h = size.height
@@ -85,15 +106,51 @@ internal fun Modifier.bloomBackdrop(which: Backdrop, colors: BloomColors): Modif
     }
 }
 
+internal fun Appearance.dockShape(): Shape = RoundedCornerShape(dockRadius.dp)
+
+internal fun Appearance.dockIconSize() = (size * dockSize / 100f).roundToInt()
+
+/** A translucent surface with a luminous bevel, independent of OS blur support.
+ * The highlights sit behind the icons, so their tint never changes with the glass. */
+@Composable
+internal fun Modifier.frostedPanel(base: Color, shape: Shape): Modifier {
+    val strength = (base.alpha * 3f).coerceIn(0f, 1f)
+    val rim = Brush.linearGradient(
+        0f to Color.White.copy(.88f * strength),
+        .18f to Color.White.copy(.28f * strength),
+        .48f to Color.White.copy(.09f * strength),
+        .82f to Color.White.copy(.27f * strength),
+        1f to Color.White.copy(.64f * strength))
+    return border(1.dp, rim, shape).clip(shape).drawWithCache {
+        val body = Brush.verticalGradient(
+            0f to lerp(base, Color.White.copy(base.alpha), .27f),
+            .42f to base,
+            .95f to lerp(base, Color.Black.copy(base.alpha), .13f),
+            1f to lerp(base, Color.White.copy(base.alpha), .11f))
+        val sheen = Brush.linearGradient(
+            0f to Color.White.copy(.20f * strength),
+            .29f to Color.White.copy(.04f * strength),
+            .58f to Color.Transparent,
+            .92f to Color.White.copy(.09f * strength),
+            1f to Color.White.copy(.16f * strength))
+        onDrawBehind {
+            drawRect(body)
+            drawRect(sheen)
+        }
+    }
+}
+
 @Composable
 internal fun Modifier.dockSurface(style: Appearance, shape: Shape): Modifier {
     if (!style.dock || style.opacity == 0) return this
     val alpha = style.opacity / 100f
-    if (style.backdrop == Backdrop.SYSTEM) {
-        return background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = alpha), shape)
+    val base = style.dockColor?.asColor() ?: when (style.backdrop) {
+        Backdrop.SYSTEM -> MaterialTheme.colorScheme.surfaceContainer
+        Backdrop.AURORA, Backdrop.GRADIENT -> style.backdrop.colors(style).light
+        else -> style.backdrop.colors(style).ink
     }
-    val colors = style.backdrop.colors()
+    if (style.glassDock) return frostedPanel(base.copy(alpha), shape)
     return background(Brush.verticalGradient(listOf(
-        colors.ink.copy(alpha = alpha * .78f), colors.ink.copy(alpha = alpha)
+        base.copy(alpha = alpha * .78f), base.copy(alpha = alpha)
     )), shape)
 }

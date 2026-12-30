@@ -2,10 +2,13 @@ package dev.glade.launcher
 
 internal enum class IconShape { CIRCLE, SOFT, TILE, SQUIRCLE, FLOWER, CLOVER, DIAMOND, LEAF }
 internal enum class PanelShape { ROUNDED, COMPACT, LEAF }
-internal enum class Backdrop { MIST, CORAL, IRIS, TIDE, SYSTEM }
+internal enum class Backdrop { MIST, AURORA, GRADIENT, CORAL, IRIS, TIDE, SYSTEM }
+internal enum class Tone { SYSTEM, LIGHT, DARK }
+internal enum class IconPaint { THEME, PASTEL, VIVID, MONO, INVERTED }
+internal enum class Transition { FLUID, SLIDE, FADE }
 internal enum class Header { GLANCE, FLOWER, DIGITAL, HIDDEN }
 internal enum class FoldMode { AUTO, SINGLE, DUAL }
-internal enum class HomeAction { NONE, STYLE, APPS, WIDGETS, SETTINGS, SEARCH }
+internal enum class HomeAction { NONE, STYLE, APPS, WIDGETS, SETTINGS, SEARCH, TERRACODE, CALCULATOR, NOTES }
 internal enum class Motion { STANDARD, FAST, OFF }
 
 internal const val DEFAULT_ICON_DP = 72
@@ -40,7 +43,34 @@ internal data class Appearance(
     val drawerList: Boolean = false,
     val drawerLabels: Boolean = true,
     val glassIcons: Boolean = false,
-    val iconBounce: Boolean = true
+    val iconBounce: Boolean = true,
+    val tone: Tone = Tone.SYSTEM,
+    val paint: IconPaint = IconPaint.THEME,
+    val iconInk: Int? = null,
+    val iconPaper: Int? = null,
+    val labelColor: Int? = null,
+    val dockColor: Int? = null,
+    val searchColor: Int? = null,
+    val folderColor: Int? = null,
+    val drawerColor: Int? = null,
+    val gradientTop: Int = 0x20315D,
+    val gradientBottom: Int = 0xC369AB,
+    val glassDock: Boolean = false,
+    val glassFolders: Boolean = false,
+    val dockRadius: Int = 28,
+    val dockSize: Int = 100,
+    val searchAbove: Boolean = false,
+    val showBattery: Boolean = true,
+    val showAlarm: Boolean = true,
+    val rowGap: Int = 0,
+    val labelPills: Boolean = true,
+    val boldLabels: Boolean = true,
+    val lockLayout: Boolean = false,
+    val haptic: Boolean = true,
+    val transition: Transition = Transition.FLUID,
+    val springiness: Int = 55,
+    val backgroundDepth: Int = 65,
+    val launchZoom: Boolean = true
 ) {
     // Upsize gently on the inner display without shrinking an already large icon.
     fun autoInnerSize(): Int = maxOf(size, minOf(size + 4, 80))
@@ -49,15 +79,21 @@ internal data class Appearance(
     fun withPreset(preset: Appearance) = preset.copy(
         suggestions = suggestions, swipeDown = swipeDown, doubleTap = doubleTap,
         motion = motion, iconBounce = iconBounce, fold = fold, swapPanes = swapPanes,
-        innerColumns = innerColumns, innerSize = innerSize, innerDrawerColumns = innerDrawerColumns
+        innerColumns = innerColumns, innerSize = innerSize, innerDrawerColumns = innerDrawerColumns,
+        lockLayout = lockLayout, haptic = haptic, transition = transition, springiness = springiness,
+        backgroundDepth = backgroundDepth, launchZoom = launchZoom
     )
 
     // All values are fixed-format primitives or enum names. Do not store free text here.
-    fun encode() = listOf(5, themed, accent ?: "", shape.name, size, columns, labels, dock,
+    fun encode() = listOf(6, themed, accent ?: "", shape.name, size, columns, labels, dock,
         panel.name, backdrop.name, header.name, fold.name, swapPanes, dockCount, search,
         suggestions, opacity, folderColumns, drawerColumns, swipeDown.name, doubleTap.name,
         motion.name, labelSize, innerColumns, innerSize, innerDrawerColumns, drawerList,
-        drawerLabels, glassIcons, iconBounce).joinToString("|")
+        drawerLabels, glassIcons, iconBounce, tone.name, paint.name, iconInk ?: "", iconPaper ?: "",
+        labelColor ?: "", dockColor ?: "", searchColor ?: "", folderColor ?: "", drawerColor ?: "",
+        gradientTop, gradientBottom, glassDock, glassFolders, dockRadius, dockSize, searchAbove,
+        showBattery, showAlarm, rowGap, labelPills, boldLabels, lockLayout, haptic, transition.name,
+        springiness, backgroundDepth, launchZoom).joinToString("|")
 
     companion object {
         private inline fun <reified E : Enum<E>> String?.choice(default: E): E =
@@ -71,24 +107,27 @@ internal data class Appearance(
                 p.size == 11 && p[0] == "3" -> 3
                 p.size == 23 && p[0] == "4" -> 4
                 p.size == 30 && p[0] == "5" -> 5
+                p.size == 57 && p[0] == "6" -> 6
                 else -> return Appearance()
             }
             fun flag(index: Int, default: Boolean) = p.getOrNull(index)?.toBooleanStrictOrNull() ?: default
             fun number(index: Int, range: IntRange, default: Int) =
                 p.getOrNull(index)?.toIntOrNull()?.takeIf { it in range } ?: default
 
+            fun rgb(index: Int) = p.getOrNull(index)?.toIntOrNull()?.takeIf { it in 0..0xFFFFFF }
+
             // Glade 1.1–1.2 used 52 dp by default. From v3 onward 52 is an explicit choice.
             val size = if (version < 3) number(4, 40..64, DEFAULT_ICON_DP).takeUnless { it == 52 }
                 ?: DEFAULT_ICON_DP else number(4, 40..MAX_ICON_DP, DEFAULT_ICON_DP)
             val header = when (version) {
-                4, 5 -> p[10].choice(Header.GLANCE)
+                4, 5, 6 -> p[10].choice(Header.GLANCE)
                 3 -> if (flag(10, true)) Header.GLANCE else Header.DIGITAL
                 else -> Header.GLANCE
             }
             val labels = flag(6, true)
             return Appearance(
                 themed = flag(1, false),
-                accent = p[2].toIntOrNull()?.takeIf { it in 0..0xFFFFFF },
+                accent = rgb(2),
                 shape = p[3].choice(IconShape.CIRCLE),
                 size = size,
                 columns = number(5, 3..6, 0),
@@ -116,7 +155,34 @@ internal data class Appearance(
                 // Earlier versions used a single label switch for both surfaces.
                 drawerLabels = flag(27, labels),
                 glassIcons = flag(28, false),
-                iconBounce = flag(29, true)
+                iconBounce = flag(29, true),
+                tone = p.getOrNull(30).choice(Tone.SYSTEM),
+                paint = p.getOrNull(31).choice(IconPaint.THEME),
+                iconInk = rgb(32),
+                iconPaper = rgb(33),
+                labelColor = rgb(34),
+                dockColor = rgb(35),
+                searchColor = rgb(36),
+                folderColor = rgb(37),
+                drawerColor = rgb(38),
+                gradientTop = rgb(39) ?: 0x20315D,
+                gradientBottom = rgb(40) ?: 0xC369AB,
+                glassDock = flag(41, false),
+                glassFolders = flag(42, false),
+                dockRadius = number(43, 0..48, 28),
+                dockSize = number(44, 60..120, 100),
+                searchAbove = flag(45, false),
+                showBattery = flag(46, true),
+                showAlarm = flag(47, true),
+                rowGap = number(48, 0..40, 0),
+                labelPills = flag(49, true),
+                boldLabels = flag(50, true),
+                lockLayout = flag(51, false),
+                haptic = flag(52, true),
+                transition = p.getOrNull(53).choice(Transition.FLUID),
+                springiness = number(54, 0..100, 55),
+                backgroundDepth = number(55, 0..100, 65),
+                launchZoom = flag(56, true)
             )
         }
     }

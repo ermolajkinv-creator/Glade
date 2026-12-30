@@ -1,0 +1,23 @@
+<resources>
+    <string name="tc_hint">Ask a question</string>
+    <string name="tc_talk">Dictate command</string>
+    <string name="tc_send">Review request</string>
+    <string name="tc_panel">Quick actions</string>
+    <string name="tc_no_voice">No speech recognizer available</string>
+    <string name="tc_respond">Ask TerraCode</string>
+    <string name="tc_full">Open TerraCode chat</string>
+    <string name="tc_run">Run</string>
+    <string name="tc_help">Choose a command or ask a question.</string>
+    <string name="tc_assist">Choose Android assistant</string>
+    <string name="tc_back">Back to commands</string>
+    <string name="tc_input">TerraCode command</string>
+    <string name="tc_timer">Timer 5 minutes</string>
+    <string name="tc_volume">Volume 40%</string>
+    <string name="tc_wifi">Open Wi-Fi</string>
+    <string name="tc_alarm">Alarm 7:30</string>
+    <string name="tc_mistake">This device could not handle the command</string>
+    <string name="tc_chathint">App not found. Ask this question in chat?</string>
+    <string name="tc_cancel">Close TerraCode</string>
+    <string name="tc_choose">Choose an app</string>
+    <string name="tc_chat">Chat</string>
+</resources>

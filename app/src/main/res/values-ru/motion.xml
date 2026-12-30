@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_palette">Цвет значка</string>
+    <string name="app_follow">Общие</string>
+    <string name="app_original">Оригинал</string>
+    <string name="app_custom">Свои цвета</string>
+    <string name="app_ink">Рисунок</string>
+    <string name="app_paper">Подложка</string>
+    <string name="app_swap">Поменять цвета местами</string>
+    <string name="app_identical">Выбери разные цвета для рисунка и подложки.</string>
+    <string name="home_locked">Раскладка защищена. Сними блокировку в студии TerraK.</string>
+    <string name="undo_move">Отменить последнее изменение</string>
+    <string name="undo_done">Раскладка восстановлена</string>
+</resources>

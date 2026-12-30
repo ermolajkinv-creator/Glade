@@ -97,7 +97,7 @@ class AppearanceTest {
             opacity = 101, labelSize = 9).encode().replace("|AUTO|", "|OTHER|")
         assertEquals(original.copy(labelSize = 12), Appearance.decode(invalid))
         assertEquals(Appearance(), Appearance.decode(original.encode().substringBeforeLast('|')))
-        assertEquals(Appearance(), Appearance.decode("6" + original.encode().drop(1)))
+        assertEquals(Appearance(), Appearance.decode("7" + original.encode().drop(1)))
     }
 
     @Test fun visualPresetsRespectPrivacyAndDevicePreferences() {
@@ -144,6 +144,50 @@ class AppearanceTest {
         for (size in 40..92 step 4) {
             assertEquals(if (size < 80) size + 4 else size, Appearance(size = size).autoInnerSize())
         }
+    }
+
+    @Test fun terraK21MigratesWithoutChangingAppearanceOrFoldChoices() {
+        val old = "5|true|16777215|SOFT|48|5|false|true|LEAF|SYSTEM|DIGITAL|DUAL|true|6|" +
+            "false|false|75|4|8|SEARCH|APPS|FAST|11|8|64|10|true|true|true|false"
+        val expected = Appearance(themed = true, accent = 0xFFFFFF, shape = IconShape.SOFT, size = 48,
+            columns = 5, labels = false, panel = PanelShape.LEAF, backdrop = Backdrop.SYSTEM,
+            header = Header.DIGITAL, fold = FoldMode.DUAL, swapPanes = true, dockCount = 6,
+            search = false, suggestions = false, opacity = 75, folderColumns = 4, drawerColumns = 8,
+            swipeDown = HomeAction.SEARCH, doubleTap = HomeAction.APPS, motion = Motion.FAST,
+            labelSize = 11, innerColumns = 8, innerSize = 64, innerDrawerColumns = 10, drawerList = true,
+            drawerLabels = true, glassIcons = true, iconBounce = false)
+        assertEquals(expected, Appearance.decode(old))
+        assertEquals(expected, Appearance.decode(Appearance.decode(old).encode()))
+    }
+
+    @Test fun studioRemembersAllColorsAndEffectsAcrossRestarts() {
+        for (tone in Tone.entries) for (paint in IconPaint.entries) for (transition in Transition.entries) {
+            val value = Appearance(themed = true, tone = tone, paint = paint, iconInk = 0,
+                iconPaper = 0xFFFFFF, labelColor = 3, dockColor = 4, searchColor = 5,
+                folderColor = 6, drawerColor = 7, gradientTop = 8, gradientBottom = 9,
+                backdrop = Backdrop.GRADIENT, glassDock = true, glassFolders = true,
+                dockRadius = 0, dockSize = 120, searchAbove = true, showBattery = false,
+                showAlarm = false, rowGap = 40, labelPills = false, boldLabels = false,
+                lockLayout = true, haptic = false, transition = transition, springiness = 100,
+                backgroundDepth = 0, launchZoom = false)
+            assertEquals(value, Appearance.decode(value.encode()))
+        }
+    }
+
+    @Test fun invalidEffectsRecoverIndividually() {
+        val base = Appearance(backdrop = Backdrop.AURORA, glassDock = true, opacity = 70, iconPaper = 0)
+        val invalid = base.copy(iconInk = -1, labelColor = 0x1000000, gradientTop = 0x1000001,
+            gradientBottom = -54, dockRadius = 49, dockSize = 59, rowGap = 41,
+            springiness = 101, backgroundDepth = -1).encode().replace("|SYSTEM|THEME|", "|BAD|BAD|")
+        assertEquals(base, Appearance.decode(invalid))
+    }
+
+    @Test fun visualPresetsKeepAccessibilityAndLayoutLock() {
+        val fixed = Appearance(motion = Motion.OFF, springiness = 30, transition = Transition.SLIDE,
+            launchZoom = false, backgroundDepth = 40, haptic = false, lockLayout = true,
+            doubleTap = HomeAction.CALCULATOR, swipeDown = HomeAction.TERRACODE)
+        val updated = fixed.withPreset(Appearance(themed = true, paint = IconPaint.PASTEL))
+        assertEquals(fixed.copy(themed = true, paint = IconPaint.PASTEL), updated)
     }
 
     @Test fun colorSyntax() {

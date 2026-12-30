@@ -1,0 +1,20 @@
+<resources>
+    <string name="phone_timer">Start timer</string>
+    <string name="phone_alarm">Set alarm</string>
+    <string name="phone_alarms">Open alarms</string>
+    <string name="phone_volume">Set media volume</string>
+    <string name="phone_quieter">Lower media volume</string>
+    <string name="phone_louder">Raise media volume</string>
+    <string name="phone_volume_panel">Open volume controls</string>
+    <string name="phone_sound">Open sound settings</string>
+    <string name="phone_settings">Open device settings</string>
+    <string name="phone_display">Open display and brightness settings</string>
+    <string name="phone_wifi">Open Wi-Fi settings</string>
+    <string name="phone_bluetooth">Open Bluetooth settings</string>
+    <string name="phone_battery">Show battery usage</string>
+    <string name="phone_applications">Open app settings</string>
+    <string name="phone_location">Open location settings</string>
+    <string name="phone_camera">Open camera</string>
+    <string name="phone_dial">Open dialer</string>
+    <string name="phone_map">Open in maps</string>
+</resources>

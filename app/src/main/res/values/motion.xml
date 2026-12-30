@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_palette">Icon color</string>
+    <string name="app_follow">Global</string>
+    <string name="app_original">Original</string>
+    <string name="app_custom">Custom colors</string>
+    <string name="app_ink">Glyph</string>
+    <string name="app_paper">Background</string>
+    <string name="app_swap">Swap colors</string>
+    <string name="app_identical">Choose two different colors.</string>
+    <string name="home_locked">Layout locked. Unlock it in TerraK Studio.</string>
+    <string name="undo_move">Undo last change</string>
+    <string name="undo_done">Layout restored</string>
+</resources>

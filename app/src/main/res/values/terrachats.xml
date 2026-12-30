@@ -1,0 +1,35 @@
+<resources>
+    <string name="chat_prompt">Ask TerraCode</string>
+    <string name="chat_empty">How can I help?</string>
+    <string name="chat_welcome">Choose a mode or ask a question. Your reply will appear here.</string>
+    <string name="chat_setup">Choose a model</string>
+    <string name="chat_first">Use AICore or a GGUF file to chat. Your draft stays here while you set up a model.</string>
+    <string name="chat_model">Models</string>
+    <string name="chat_default">Chat</string>
+    <string name="chat_ready">Back to chat</string>
+    <string name="chat_unavailable">AICore is unavailable on this device</string>
+    <string name="chat_aicore">Use AICore</string>
+    <string name="chat_nano">Download via AICore</string>
+    <string name="chat_loading">Downloading via AICore…</string>
+    <string name="chat_check">Check AICore</string>
+    <string name="chat_checking">Checking AICore…</string>
+    <string name="chat_abi">GGUF files require 64-bit ARM or x86 Android.</string>
+    <string name="chat_gpu">Try GPU first</string>
+    <string name="chat_cpu">If Vulkan is unavailable, the model will use the CPU.</string>
+    <string name="chat_failed">Could not generate an answer. Check the model and free memory or try a shorter question.</string>
+    <string name="chat_generating">Generating…</string>
+    <string name="chat_stop">Stop</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_clear">Clear chat</string>
+    <string name="chat_forget">Delete recent messages from this device?</string>
+    <string name="chat_cancel">Cancel</string>
+    <string name="chat_intro">You are TerraCode, the assistant in TerraK. Reply concisely in the language of the user. You provide text answers. Device actions are in the command panel. Never claim to have performed one.</string>
+    <string name="chat_custom">Custom mode</string>
+    <string name="chat_title">Name</string>
+    <string name="chat_rule">How to respond</string>
+    <string name="chat_save">Save</string>
+    <string name="chat_remove">Remove mode</string>
+    <string name="chat_gguf">Use GGUF</string>
+    <string name="chat_compact">Responses are generated on this device. The last 12 exchanges are saved locally.</string>
+    <string name="chat_intro_title">On-device chat</string>
+</resources>
