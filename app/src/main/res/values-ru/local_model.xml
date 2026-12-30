@@ -25,4 +25,5 @@
     <string name="model_download_error">Не удалось загрузить модель. Проверь интернет и свободное место или импортируй файл GGUF.</string>
     <string name="model_file_error">Нет доступа к файлу. Проверь разрешения и свободное место.</string>
     <string name="model_space">Не хватает места. Нужно освободить место для файла и ещё 64 МиБ. Поддерживаются файлы до 64 ГиБ.</string>
+    <string name="model_needs_chat">В GGUF нет шаблона диалога. Выбери модель Instruct или Chat с полем tokenizer.chat_template.</string>
 </resources>

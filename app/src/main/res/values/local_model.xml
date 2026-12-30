@@ -25,4 +25,5 @@
     <string name="model_download_error">Could not download the model. Check your connection and free space, or import a GGUF file.</string>
     <string name="model_file_error">Could not access the file. Check permissions and free space.</string>
     <string name="model_space">Not enough storage. Allow room for the new model plus 64 MiB. Maximum file size is 64 GiB.</string>
+    <string name="model_needs_chat">This GGUF has no chat template. Choose an Instruct or Chat model with tokenizer.chat_template.</string>
 </resources>
