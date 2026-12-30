@@ -1,6 +1,6 @@
 # Glade Home
 
-[Скачать APK 1.1.0 · Download for Android](https://github.com/ermolajkinv-creator/Glade/releases/tag/v1.1.0) · [Glade 1.0 debug](https://raw.githubusercontent.com/ermolajkinv-creator/Glade/eec6c6fe1b412a3edfd5b8fb4ae3249e61c2dcab/Glade-debug.apk)
+[Скачать APK 1.1.1 · Download for Android](https://github.com/ermolajkinv-creator/Glade/releases/tag/v1.1.1) · [Glade 1.0 debug](https://raw.githubusercontent.com/ermolajkinv-creator/Glade/eec6c6fe1b412a3edfd5b8fb4ae3249e61c2dcab/Glade-debug.apk)
 
 Лаунчер для Android 8 и новее. Glade Home устанавливается рядом с тестовым Glade 1.0. У каждой версии своё избранное. Можно попробовать лаунчер, не меняя основной рабочий стол.
 

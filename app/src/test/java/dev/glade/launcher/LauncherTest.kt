@@ -15,6 +15,19 @@ class LauncherTest {
         assertEquals(4, SLOT_COUNT)
     }
 
+    @Test fun batteryAcceptsArbitraryScalesAndEmptyCells() {
+        assertEquals(0.81f, batteryFraction(162, 200))
+        assertEquals(0f, batteryFraction(0, 100))
+        assertEquals(1f, batteryFraction(100, 100))
+    }
+
+    @Test fun invalidBatteryValuesDoNotReplaceLastReading() {
+        assertNull(batteryFraction(-1, 100))
+        assertNull(batteryFraction(Int.MIN_VALUE, 100))
+        assertNull(batteryFraction(105, 100))
+        assertNull(batteryFraction(0, 0))
+    }
+
     @Test fun matchingTrimsInputIgnoresCaseAndPreservesOrder() {
         val apps = listOf("Camera", "Mail", "Maps", "Notes")
         assertEquals(listOf("Mail", "Maps"), apps.matching(" ma ") { it })

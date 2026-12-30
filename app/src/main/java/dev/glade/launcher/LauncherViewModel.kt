@@ -32,6 +32,13 @@ internal data class LauncherState(
     val failed: Boolean = false
 )
 
+internal fun batteryFraction(level: Int, scale: Int): Float? =
+    if (scale > 0 && level in 0..scale) level.toFloat() / scale else null
+
+private fun Intent.charge() = batteryFraction(
+    getIntExtra(BatteryManager.EXTRA_LEVEL, -1), getIntExtra(BatteryManager.EXTRA_SCALE, 0)
+)
+
 internal fun List<String?>.assign(slot: Int, id: String?) =
     mapIndexed { index, old ->
         when {
@@ -63,11 +70,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private val events = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_BATTERY_CHANGED -> {
-                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 0)
-                    if (scale > 0 && level in 0..scale)
-                        mutable.update { it.copy(battery = level.toFloat() / scale) }
+                Intent.ACTION_BATTERY_CHANGED -> intent.charge()?.let { charge ->
+                    mutable.update { it.copy(battery = charge) }
                 }
                 Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED -> mutable.update { it.copy(date = LocalDate.now()) }
@@ -82,11 +86,19 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             val appearance = Appearance.decode(prefs.getString("appearance", null))
             mutable.update { it.copy(slots = slots, appearance = appearance) }
         }
+        // Older versions can return the sticky snapshot without delivering it
+        // to the private receiver until the battery level changes.
+        val snapshot = register(IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        viewModelScope.launch(storage) {
+            val charge = snapshot?.charge() ?: app.getSystemService(BatteryManager::class.java)
+                ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                ?.let { batteryFraction(it, 100) }
+            mutable.update { it.copy(battery = it.battery ?: charge) }
+        }
         register(IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
-            addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(Intent.ACTION_LOCALE_CHANGED)
             addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_AVAILABLE)
             addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_UNAVAILABLE)
@@ -100,9 +112,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
-    private fun register(filter: IntentFilter) {
+    private fun register(filter: IntentFilter): Intent? =
         ContextCompat.registerReceiver(app, events, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-    }
 
     override fun onCleared() {
         app.unregisterReceiver(events)

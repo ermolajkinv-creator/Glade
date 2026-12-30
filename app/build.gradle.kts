@@ -12,8 +12,8 @@ android {
         applicationId = "dev.glade.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
     }
     buildTypes {
         // Keep the installed 1.0 debug launcher and its dock intact.
