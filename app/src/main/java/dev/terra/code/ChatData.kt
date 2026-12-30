@@ -13,12 +13,15 @@ internal data class LittleTerra(
     val personality: String,
     val style: String = "",
     val greeting: String = "",
-    val avatar: String = "✦"
+    val avatar: String = "✦",
+    val bio: String = "",
+    val memory: String = ""
 )
 
 internal fun List<LittleTerra>.encodeBots(): String = JSONArray().apply {
     take(16).forEach {
         put(JSONObject().put("id", it.id).put("name", it.name).put("personality", it.personality)
+            .put("bio", it.bio).put("memory", it.memory)
             .put("style", it.style).put("greeting", it.greeting).put("avatar", it.avatar))
     }
 }.toString()
@@ -32,7 +35,8 @@ internal fun readBots(raw: String?): List<LittleTerra> {
         val name = field("name", 32)
         val personality = field("personality", 500)
         if (!id.matches(Regex("[a-zA-Z0-9_-]{1,36}")) || name.isEmpty() || personality.isEmpty()) null
-        else LittleTerra(id, name, personality, field("style", 160), field("greeting", 200), field("avatar", 16).ifEmpty { "✦" })
+        else LittleTerra(id, name, personality, field("style", 160), field("greeting", 200), field("avatar", 16).ifEmpty { "✦" },
+            field("bio", 600), field("memory", 320))
     }.distinctBy { it.id }
 }
 
@@ -54,9 +58,13 @@ internal fun instructions(space: Space, bot: LittleTerra?, rule: String?, ru: Bo
         else "You are TerraCode, a coding assistant. Work with the user's code and language. Briefly explain the cause or plan. For edits, return the complete revised snippet in a single triple-backtick code block with its language. No omissions. Suggest a test and mention what is unverified. Reply in the user's language."
         Space.BOTS -> with(requireNotNull(bot)) {
             if (ru) "Ты персонаж по имени $name. Оставайся в образе. Характер и роль: $personality" +
+                (if (bio.isBlank()) "" else "\nБиография персонажа: $bio") +
+                (if (memory.isBlank()) "" else "\nСобеседник рассказал о себе: «$memory» Обращайся к собеседнику на ты. В ответе говори о его данных во втором лице.") +
                 (if (style.isBlank()) "" else "\nМанера ответа: $style") +
                 (if (greeting.isBlank()) "" else "\nТвоё первое приветствие уже показано: $greeting")
             else "You are a character named $name. Stay in character. Personality and role: $personality" +
+                (if (bio.isBlank()) "" else "\nYour biography: $bio") +
+                (if (memory.isBlank()) "" else "\nThe user said this about themselves: “$memory” When mentioning these facts, address the user in the second person.") +
                 (if (style.isBlank()) "" else "\nSpeaking style: $style") +
                 (if (greeting.isBlank()) "" else "\nYour greeting has already been shown: $greeting")
         }
@@ -122,6 +130,24 @@ internal class Dialogs(context: Context, owner: String) {
         return target
     }
 
+    // Reading history or exporting must never change the active thread.
+    fun peek(id: String): Conversation? = Conversation.decode(store.getString("thread_$id", null))?.takeIf { it.id == id }
+    fun currentId() = store.getString("active", null)
+    fun pin(id: String, pinned: Boolean) {
+        if (pinned) store.edit().putBoolean("pin_$id", true).apply()
+        else store.edit().remove("pin_$id").apply()
+    }
+    fun pinned(id: String) = store.getBoolean("pin_$id", false)
+    fun rename(id: String, title: String): Conversation? {
+        val label = title.trim().take(48).dropLastWhile { it.isHighSurrogate() }
+        val renamed = peek(id)?.copy(title = label) ?: return null
+        if (label.isBlank()) return null
+        val order = JSONArray()
+        index().forEach { (k, name) -> order.put(JSONArray().put(k).put(if (k == id) label else name)) }
+        store.edit().putString("thread_$id", renamed.encode()).putString("index", order.toString()).apply()
+        return renamed
+    }
+
     fun save(chat: Conversation) {
         val entries = index().filterNot { it.first == chat.id }
         if (entries.size >= MAX) return
@@ -134,7 +160,7 @@ internal class Dialogs(context: Context, owner: String) {
     fun remove(id: String) {
         val order = JSONArray()
         index().filterNot { it.first == id }.forEach { (k, name) -> order.put(JSONArray().put(k).put(name)) }
-        store.edit().remove("thread_$id").putString("index", order.toString()).apply()
+        store.edit().remove("thread_$id").remove("pin_$id").putString("index", order.toString()).apply()
     }
 
     fun erase() = store.edit().clear().apply()

@@ -36,9 +36,9 @@ private val faces = listOf("✦", "🌙", "♟", "🦉", "🌱", "🐱", "🦊",
 private val botDraftSaver = listSaver<LittleTerra?, String>(
     save = { bot ->
         if (bot == null) emptyList()
-        else listOf(bot.id, bot.name, bot.personality, bot.style, bot.greeting, bot.avatar)
+        else listOf(bot.id, bot.name, bot.personality, bot.style, bot.greeting, bot.avatar, bot.bio, bot.memory)
     },
-    restore = { LittleTerra(it[0], it[1], it[2], it[3], it[4], it[5]) }
+    restore = { LittleTerra(it[0], it[1], it[2], it[3], it[4], it[5], it.getOrNull(6).orEmpty(), it.getOrNull(7).orEmpty()) }
 )
 
 // Avoid leaving half a UTF-16 surrogate when an emoji reaches a field limit.
@@ -51,7 +51,7 @@ private fun LittleTerra.freshCopy(bots: List<LittleTerra>): LittleTerra {
         val suffix = " " + index++
         candidate = name.limitedTo(32 - suffix.length).trimEnd() + suffix
     }
-    return copy(id = UUID.randomUUID().toString(), name = candidate)
+    return copy(id = UUID.randomUUID().toString(), name = candidate, memory = "")
 }
 
 @Composable
@@ -116,6 +116,7 @@ internal fun LittleTerraManager(
                                     (original != null || canAdd),
                                 onClick = {
                                     onSave(item.copy(name = item.name.trim(), personality = item.personality.trim(),
+                                        bio = item.bio.trim(), memory = item.memory.trim(),
                                         style = item.style.trim(), greeting = item.greeting.trim()))
                                 }
                             ) { Text(stringResource(R.string.lt_save)) }
@@ -245,10 +246,15 @@ private fun BotFields(
         BotField(bot.personality, R.string.lt_personality, R.string.lt_personality_hint, 500, 5) {
             update(bot.copy(personality = it))
         }
+        BotField(bot.bio, R.string.lt_bio, R.string.lt_bio_hint, 600, 5) { update(bot.copy(bio = it)) }
         BotField(bot.style, R.string.lt_style, R.string.lt_style_hint, 160, 3) { update(bot.copy(style = it)) }
         BotField(bot.greeting, R.string.lt_greeting, R.string.lt_greeting_hint, 200, 3) {
             update(bot.copy(greeting = it))
         }
+        BotField(bot.memory, R.string.lt_memory, R.string.lt_memory_hint, 320, 4) {
+            update(bot.copy(memory = it))
+        }
+        Text(stringResource(R.string.lt_memory_about), style = type.bodySmall, color = color.onSurfaceVariant)
         if (duplicate != null) OutlinedButton(onClick = duplicate, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.lt_duplicate))
         }

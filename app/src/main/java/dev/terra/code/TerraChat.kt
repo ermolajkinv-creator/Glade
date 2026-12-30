@@ -51,6 +51,9 @@ internal fun TerraChat(modifier: Modifier) {
     var nano by remember { mutableStateOf(NanoStatus.CHECKING) }
     var installingNano by remember { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    var studio by rememberSaveable { mutableStateOf(false) }
+    val onScreen by OverlayLink.active.collectAsStateWithLifecycle()
+    val revision by OverlayLink.revision.collectAsStateWithLifecycle()
     var tools by rememberSaveable { mutableStateOf(false) }
     var manager by rememberSaveable { mutableStateOf(false) }
     var history by rememberSaveable { mutableStateOf(false) }
@@ -73,6 +76,9 @@ internal fun TerraChat(modifier: Modifier) {
     val owner = space.owner(bot)
     val storage = remember(owner) { Dialogs(context, owner) }
     var chat by remember(owner) { mutableStateOf(storage.open()) }
+    LaunchedEffect(revision) {
+        if (space == Space.BOTS && revision > 0) storage.peek(chat.id)?.let { chat = it }
+    }
     // Keep each draft in its own state from the first keystroke. A disposed
     // subcomposition must never write a blank input over a returning draft.
     val drafts = remember { mutableMapOf<String, MutableState<String>>() }
@@ -153,13 +159,15 @@ internal fun TerraChat(modifier: Modifier) {
             settings = true
             return
         }
-        val snapshot = chat
+        if (OverlayLink.generating) return context.notifyUser(R.string.lt_wait)
+        val snapshot = if (space == Space.BOTS) storage.peek(chat.id) ?: chat else chat
         val instruction = instructions(space, bot, mode?.instruction, ru)
         val previous = (if (replace) snapshot.messages.dropLast(1) else snapshot.messages).contextWindow(question)
         val gguf = useFile
         pending = question
         partial = ""
         failed = false
+        OverlayLink.generating = true
         worker = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val answer = if (gguf) {
@@ -168,11 +176,13 @@ internal fun TerraChat(modifier: Modifier) {
                 ensureActive()
                 check(answer.isNotBlank())
                 persist(snapshot.answered(question, answer, replace))
+                if (space == Space.BOTS && bot != null) OverlayLink.service.get()?.receive(bot.id, answer)
                 if (!replace) text = ""
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { failed = true }
             catch (_: LinkageError) { failed = true }
             finally {
+                OverlayLink.generating = false
                 worker = null
                 pending = ""
                 partial = ""
@@ -190,9 +200,11 @@ internal fun TerraChat(modifier: Modifier) {
             nano = withTimeoutOrNull(6000L) { checkNano() } ?: NanoStatus.MISSING
         }
     }
+    if (studio && bot != null && space == Space.BOTS) CharacterScreen(bot) { studio = false }
     if (manager) LittleTerraManager(bots, selected, ::chooseBot, { value ->
         bots = listOf(value) + bots.filterNot { it.id == value.id }
         prefs.edit().putString("bots", bots.encodeBots()).apply()
+        if (onScreen == value.id) OverlayLink.start(context, value)
         chooseBot(value.id)
     }, { key ->
         bots.find { it.id == key }?.let {
@@ -200,7 +212,9 @@ internal fun TerraChat(modifier: Modifier) {
             val prefix = Space.BOTS.owner(it) + "/"
             drafts.keys.removeAll { k -> k.startsWith(prefix) }
             if (space == Space.BOTS && bot?.id == key) text = ""
+            if (onScreen == key) OverlayLink.stop(context)
             owned.erase()
+            scope.launch(Dispatchers.IO) { deleteSpritePack(context.applicationContext, key) }
         }
         bots = bots.filterNot { it.id == key }
         val change = selected == key || bots.none { it.id == selected }
@@ -209,7 +223,8 @@ internal fun TerraChat(modifier: Modifier) {
         prefs.edit().putString("bots", bots.encodeBots()).putString("bot", selected).apply()
     }, { manager = false })
 
-    if (history) ChatHistory(storage.index(), chat.id, ::startNew, { key ->
+    if (history) ChatHistory(storage, chat.id, if (space == Space.BOTS) bot?.name ?: "LittleTerras" else "TerraCode",
+        { if (it.id == chat.id) chat = it }, ::startNew, { key ->
         chat = storage.open(key)
         failed = false
         history = false
@@ -238,7 +253,7 @@ internal fun TerraChat(modifier: Modifier) {
         val edit = rules.saved.firstOrNull { it.id == id }
         var name by rememberSaveable { mutableStateOf(edit?.name.orEmpty()) }
         var instructions by rememberSaveable { mutableStateOf(edit?.text.orEmpty()) }
-        AlertDialog(onDismissRequest = { presetDialog = false },
+        InputDialog(onDismissRequest = { presetDialog = false },
             title = { Text(stringResource(R.string.chat_custom)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -389,7 +404,8 @@ internal fun TerraChat(modifier: Modifier) {
                     }
                     ChatControls(space, persona, mode?.let {
                         if (ru || rules.saved.any { custom -> custom.id == it.id }) it.title else it.command
-                    }, chat, !busy) {
+                    }, chat, !busy, onScreen != null && persona?.id == onScreen,
+                        { focus.clearFocus(); studio = true }, { OverlayLink.stop(context) }) {
                         focus.clearFocus()
                         when (space) {
                             Space.CHAT -> chooseStyle = true

@@ -15,12 +15,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -31,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-private const val PAD_SOURCE_LIMIT = 12_000
 private const val PAD_REQUEST_LIMIT = 2048
 
 internal data class PadLine(val sign: Char, val content: String)
@@ -113,6 +117,15 @@ internal fun canAskPad(name: String, source: String, task: String, question: Str
     name.isNotBlank() && name.length <= 64 && (source.isNotBlank() || task.isNotBlank()) &&
         source.length <= PAD_SOURCE_LIMIT && question.length <= PAD_REQUEST_LIMIT
 
+// A returned block is not bound to a particular revision or conversation
+// turn. Require an explicit selection on the current draft before splicing.
+internal fun padSplice(code: String, start: Int, end: Int, snippet: String): String? {
+    if (start < 0 || end > code.length || end <= start || snippet.isBlank()) return null
+    if (code.length - (end - start) + snippet.length > PAD_SOURCE_LIMIT) return null
+    if (code[start].isLowSurrogate() || code[end - 1].isHighSurrogate()) return null
+    return code.replaceRange(start, end, snippet)
+}
+
 private enum class PadAction(val label: Int, val instruction: Int) {
     EXPLAIN(R.string.pad_explain, R.string.pad_explain_prompt),
     REVIEW(R.string.pad_review, R.string.pad_review_prompt),
@@ -131,14 +144,33 @@ internal fun TerraCodePad(
     val type = MaterialTheme.typography
     val originalName = fileName.ifBlank { "main.py" }
     var name by rememberSaveable { mutableStateOf(originalName) }
-    var source by rememberSaveable { mutableStateOf(code) }
+    var editor by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(code)) }
+    val source = editor.text
+    val codeFocus = remember { FocusRequester() }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var undoSource by rememberSaveable { mutableStateOf<String?>(null) }
+    var undoName by rememberSaveable { mutableStateOf<String?>(null) }
+    // A pinned copy survives focus leaving the field to type a task. After
+    // modifying the document we require a new selection or an explicit reset.
+    var selectedOnly by rememberSaveable { mutableStateOf(false) }
+    var pinned by rememberSaveable { mutableStateOf<String?>(null) }
     var task by rememberSaveable { mutableStateOf("") }
     var action by rememberSaveable { mutableStateOf(if (code.isBlank()) PadAction.COMPLETE else PadAction.EXPLAIN) }
     var rejected by rememberSaveable { mutableStateOf(false) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     val reviewing = proposal != null
+    var manualRange by rememberSaveable { mutableStateOf(false) }
+    var selectedPatch by rememberSaveable { mutableStateOf<String?>(null) }
     val changed = source != code || name != originalName
     val validName = name.isNotBlank() && name.length <= 64 && name.none { it.isISOControl() }
+    fun editDocument(text: String, cursor: Int, title: String = name) {
+        undoSource = editor.text
+        undoName = name
+        name = title
+        editor = TextFieldValue(text, TextRange(cursor))
+        rejected = false
+        pinned = null
+    }
     fun close() {
         if (!reviewing && (changed || task.isNotBlank())) confirm = true else onDismiss()
     }
@@ -160,37 +192,85 @@ internal fun TerraCodePad(
                         fontFamily = FontFamily.Monospace, color = colors.onPrimaryContainer, style = type.titleMedium)
                     Text(stringResource(if (reviewing) R.string.pad_changes else R.string.pad_editor),
                         Modifier.weight(1f).padding(start = 10.dp), style = type.titleMedium)
+                    if (!reviewing) {
+                        IconButton(onClick = { searching = !searching }) {
+                            Icon(Icons.Default.Search, stringResource(R.string.pad_search),
+                                tint = if (searching) colors.primary else colors.onSurfaceVariant)
+                        }
+                        PadFiles(name, source, validName && !rejected) { title, body ->
+                            editDocument(body, 0, title)
+                            searching = false
+                        }
+                    }
                     IconButton(onClick = ::close) {
                         Icon(Icons.Default.Close, stringResource(R.string.pad_close))
                     }
                 }
                 if (proposal != null) {
                     Text(name, style = type.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    when {
-                        proposal.length > PAD_SOURCE_LIMIT -> Text(stringResource(R.string.pad_invalid_code), color = colors.error)
-                        proposal == code || proposal.isBlank() -> Text(stringResource(R.string.pad_unchanged))
-                        else -> PadChanges(code, proposal)
+                    if (code.isNotEmpty()) {
+                        Text(stringResource(if (manualRange) R.string.pad_range_notice else R.string.pad_review_notice),
+                            style = type.bodySmall, color = colors.onSurfaceVariant)
+                        TextButton(onClick = {
+                            manualRange = !manualRange
+                            selectedPatch = null
+                        }) {
+                            Text(stringResource(if (manualRange) R.string.pad_whole_file else R.string.pad_pick_range))
+                        }
+                    }
+                    val result = if (manualRange) selectedPatch else proposal
+                    if (manualRange && result == null) {
+                        OutlinedTextField(editor, { if (it.text == code) editor = it },
+                            Modifier.fillMaxWidth(), readOnly = true, minLines = 4, maxLines = 9,
+                            label = { Text(stringResource(R.string.pad_code)) },
+                            textStyle = type.bodySmall.copy(fontFamily = FontFamily.Monospace))
+                        val range = editor.selection
+                        val preview = padSplice(code, range.min, range.max, proposal)
+                        if (!range.collapsed && preview == null) {
+                            Text(stringResource(R.string.pad_invalid_code), color = colors.error, style = type.bodySmall)
+                        }
+                        FilledTonalButton(onClick = { selectedPatch = preview }, enabled = preview != null,
+                            modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pad_preview_range)) }
+                    } else if (result != null) {
+                        when {
+                            result.length > PAD_SOURCE_LIMIT -> Text(stringResource(R.string.pad_invalid_code), color = colors.error)
+                            result == code || result.isBlank() -> Text(stringResource(R.string.pad_unchanged))
+                            else -> PadChanges(code, result)
+                        }
+                        if (manualRange) TextButton(onClick = { selectedPatch = null }) {
+                            Text(stringResource(R.string.pad_reselect_range))
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         TextButton(onClick = ::copy, modifier = Modifier.weight(1f)) {
                             Text(stringResource(R.string.pad_copy))
                         }
                         Button(onClick = { confirm = true }, modifier = Modifier.weight(1f),
-                            enabled = proposal.isNotBlank() && proposal != code && proposal.length <= PAD_SOURCE_LIMIT && validName) {
+                            enabled = !result.isNullOrBlank() && result != code && result.length <= PAD_SOURCE_LIMIT && validName) {
                             Text(stringResource(R.string.pad_apply))
                         }
                     }
                 } else {
-                    val question = padQuestion(name, source, stringResource(action.instruction), task)
+                    val input = if (selectedOnly) pinned.orEmpty() else source
+                    val instruction = stringResource(if (selectedOnly) action.label else action.instruction) +
+                        if (selectedOnly) "\n" + stringResource(R.string.pad_fragment_instruction) else ""
+                    val question = padQuestion(name, input, instruction, task)
                     val tooLong = question.length > PAD_REQUEST_LIMIT
                     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(stringResource(R.string.pad_file)) }, isError = !validName,
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next))
                     if (!validName) Text(stringResource(R.string.pad_invalid_name), color = colors.error, style = type.bodySmall)
-                    OutlinedTextField(source, {
-                        rejected = it.length > PAD_SOURCE_LIMIT
-                        if (!rejected) source = it
-                    }, Modifier.fillMaxWidth(), minLines = 4, maxLines = 9, isError = rejected,
+                    if (searching) PadSearch(source, select = { start, end, focus ->
+                        editor = editor.copy(selection = TextRange(start, end), composition = null)
+                        if (focus) codeFocus.requestFocus()
+                    }, edit = { body, cursor -> editDocument(body, cursor) })
+                    OutlinedTextField(editor, {
+                        rejected = it.text.length > PAD_SOURCE_LIMIT
+                        if (!rejected) {
+                            if (editor.text != it.text) pinned = null
+                            editor = it
+                        }
+                    }, Modifier.fillMaxWidth().focusRequester(codeFocus), minLines = 4, maxLines = 9, isError = rejected,
                         label = { Text(stringResource(R.string.pad_code)) },
                         textStyle = type.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
@@ -200,15 +280,42 @@ internal fun TerraCodePad(
                             Text(stringResource(R.string.pad_copy))
                         }
                         Spacer(Modifier.weight(1f))
-                        if (previous != null) {
-                            TextButton(onClick = { source = previous; rejected = false },
-                                enabled = source != previous, contentPadding = PaddingValues(6.dp)) {
+                        val restore = undoSource ?: previous
+                        if (restore != null) {
+                            TextButton(onClick = {
+                                name = undoName ?: name
+                                editor = TextFieldValue(restore)
+                                pinned = null
+                                rejected = false
+                                undoSource = null
+                                undoName = null
+                            }, enabled = source != restore || (undoName != null && undoName != name),
+                                contentPadding = PaddingValues(6.dp)) {
                                 Text(stringResource(R.string.pad_undo))
                             }
                         }
                     }
                     if (previous != null && previous == source && previous != code) {
                         Text(stringResource(R.string.pad_revert_hint), style = type.bodySmall, color = colors.primary)
+                    }
+                    val range = editor.selection
+                    if (!range.collapsed && (!selectedOnly || pinned == null)) {
+                        FilledTonalButton(onClick = {
+                            pinned = source.substring(range.min, range.max)
+                            selectedOnly = true
+                        }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pad_only_selection)) }
+                    }
+                    if (selectedOnly) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.pad_fragment_count, input.length),
+                                modifier = Modifier.weight(1f), color = colors.primary, style = type.labelLarge)
+                            TextButton(onClick = { pinned = null; selectedOnly = false }) {
+                                Text(stringResource(R.string.pad_whole_file))
+                            }
+                        }
+                        Text(if (input.isEmpty()) stringResource(R.string.pad_reselect) else input,
+                            maxLines = 3, overflow = TextOverflow.Ellipsis, style = type.bodySmall,
+                            fontFamily = FontFamily.Monospace, color = colors.onSurfaceVariant)
                     }
                     PadActions(action) { action = it }
                     OutlinedTextField(task, { task = it }, Modifier.fillMaxWidth(), maxLines = 3,
@@ -227,7 +334,8 @@ internal fun TerraCodePad(
                         Button(onClick = {
                             if (changed || fileName.isBlank()) onSave(name.trim(), source)
                             onAsk(question)
-                        }, enabled = validName && !rejected && canAskPad(name, source, task, question),
+                        }, enabled = validName && !rejected && (!selectedOnly || input.isNotBlank()) &&
+                            canAskPad(name, input, task, question),
                             modifier = Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) {
                             Text(stringResource(R.string.pad_ask))
                         }
@@ -240,11 +348,17 @@ internal fun TerraCodePad(
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text(stringResource(if (reviewing) R.string.pad_changes else R.string.pad_discard)) },
-            text = { if (reviewing) Text(stringResource(R.string.pad_confirm, name)) },
+            text = {
+                if (reviewing) Text(stringResource(if (manualRange) R.string.pad_confirm_range else R.string.pad_confirm, name))
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false
-                    if (proposal != null) onSave(name.trim(), proposal)
+                    if (proposal != null) {
+                        val target = if (manualRange) selectedPatch else proposal
+                        if (target == null || target.isBlank() || target.length > PAD_SOURCE_LIMIT) return@TextButton
+                        onSave(name.trim(), target)
+                    }
                     onDismiss()
                 }) { Text(stringResource(if (reviewing) R.string.pad_replace else R.string.pad_leave)) }
             },

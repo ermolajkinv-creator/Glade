@@ -12,8 +12,8 @@ android {
         applicationId = "dev.terra.code"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
@@ -43,4 +43,24 @@ dependencies {
     implementation("com.google.mlkit:genai-prompt:1.0.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+}
+
+// ./gradlew -PuiTests :app:testDebugUnitTest also exercises Android views,
+// storage providers and the overlay with Robolectric. No device is required.
+if (providers.gradleProperty("uiTests").isPresent) {
+    val androidJars = providers.gradleProperty("robolectricJars").orNull
+    android {
+        sourceSets.getByName("test").java.srcDir("src/uiTest/java")
+        testOptions.unitTests.isIncludeAndroidResources = true
+        testOptions.unitTests.all {
+            it.maxHeapSize = "1200m"
+            it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+            if (androidJars != null) it.systemProperty("robolectric.dependency.dir", androidJars)
+        }
+    }
+    dependencies {
+        testImplementation("androidx.compose.ui:ui-test-junit4")
+        testImplementation("org.robolectric:robolectric:4.14.1")
+        debugImplementation("androidx.compose.ui:ui-test-manifest")
+    }
 }

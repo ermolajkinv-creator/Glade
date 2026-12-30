@@ -34,7 +34,12 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal fun Context.notifyUser(label: Int) = Toast.makeText(this, label, Toast.LENGTH_SHORT).show()
+internal fun Context.notifyUser(label: Int) {
+    val app = applicationContext
+    val main = android.os.Looper.getMainLooper()
+    if (android.os.Looper.myLooper() == main) Toast.makeText(app, label, Toast.LENGTH_SHORT).show()
+    else android.os.Handler(main).post { Toast.makeText(app, label, Toast.LENGTH_SHORT).show() }
+}
 
 internal fun Context.open(intent: Intent): Boolean {
     try {

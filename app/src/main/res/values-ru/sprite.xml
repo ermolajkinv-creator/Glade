@@ -1,0 +1,28 @@
+<resources>
+    <string name="sprite_title">Студия персонажа</string>
+    <string name="sprite_import">Добавить фото</string>
+    <string name="sprite_green">Убрать зелёный фон</string>
+    <string name="sprite_threshold">Порог зелёного · %1$d</string>
+    <string name="sprite_green_hint">Чем ниже порог, тем больше зелёного исчезает. Прозрачность PNG сохраняется.</string>
+    <string name="sprite_size">Размер персонажа · %1$d dp</string>
+    <string name="sprite_speed">Длительность кадра · %1$d мс</string>
+    <string name="sprite_speak">Озвучивать ответы</string>
+    <string name="sprite_voice">Используется системный офлайн-голос, если он доступен на устройстве.</string>
+    <string name="sprite_start">Показать поверх приложений</string>
+    <string name="sprite_save">Сохранить</string>
+    <string name="sprite_failed">Не удалось сохранить персонажа. Проверь свободное место и попробуй снова.</string>
+    <string name="sprite_invalid">Часть файлов не удалось добавить. Выбери до шести изображений размером до 16 МБ каждое.</string>
+    <string name="sprite_guide">Первый кадр виден в покое. При ответе кадры сменяют друг друга по кругу. Без фото останется аватар бота.</string>
+    <string name="sprite_count">Кадры · %1$d/6</string>
+    <string name="sprite_frame">Кадр %1$d</string>
+    <string name="sprite_rest">Покой</string>
+    <string name="sprite_talking">Речь</string>
+    <string name="sprite_earlier">Переместить раньше</string>
+    <string name="sprite_later">Переместить позже</string>
+    <string name="sprite_remove">Убрать кадр</string>
+    <string name="sprite_permission">Для показа персонажа поверх приложений Android может запросить разрешение.</string>
+    <string name="sprite_busy">Обработка…</string>
+    <string name="lt_pitch">Высота голоса · %1$d%%</string>
+    <string name="lt_rate">Темп речи · %1$d%%</string>
+    <string name="lt_preview_voice">Послушать приветствие</string>
+</resources>

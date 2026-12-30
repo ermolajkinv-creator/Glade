@@ -40,7 +40,7 @@ import com.localmind.chat.ChatRule
 
 @Composable
 internal fun ChatControls(space: Space, bot: LittleTerra?, style: String?, chat: Conversation,
-                          enabled: Boolean, action: () -> Unit) {
+                          enabled: Boolean, active: Boolean, studio: () -> Unit, stop: () -> Unit, action: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(when {
@@ -50,6 +50,18 @@ internal fun ChatControls(space: Space, bot: LittleTerra?, style: String?, chat:
         }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             fontFamily = if (space == Space.CODE) FontFamily.Monospace else FontFamily.Default,
             style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant)
+        if (bot != null) {
+            val show = stringResource(R.string.lt_studio)
+            FilledTonalButton(onClick = studio, enabled = enabled,
+                contentPadding = PaddingValues(horizontal = 10.dp),
+                modifier = Modifier.semantics { contentDescription = show }) {
+                Text(if (active) stringResource(R.string.lt_onscreen) else show,
+                    maxLines = 1, style = MaterialTheme.typography.labelMedium)
+            }
+            if (active) IconButton(onClick = stop) {
+                Icon(Icons.Default.Close, stringResource(R.string.lt_stop), Modifier.size(19.dp))
+            }
+        }
         val label = when (space) {
             Space.CHAT -> style ?: stringResource(R.string.ai_presets)
             Space.CODE -> stringResource(R.string.ai_pad)
@@ -249,39 +261,6 @@ internal fun Message(body: String, mine: Boolean, persona: LittleTerra? = null,
                 }
             }
         }
-    }
-}
-
-@Composable
-internal fun ChatHistory(entries: List<Pair<String, String>>, selected: String,
-                         create: () -> Unit, select: (String) -> Unit, delete: (String) -> Unit,
-                         close: () -> Unit) {
-    var confirm by remember { mutableStateOf<String?>(null) }
-    val c = MaterialTheme.colorScheme
-    AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.ai_history)) },
-        text = {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (entries.isEmpty()) item { Text(stringResource(R.string.ai_no_chats)) }
-                if (entries.size >= Dialogs.MAX) item { Text(stringResource(R.string.ai_full)) }
-                items(entries, key = { it.first }) { (key, title) ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                        .background(if (key == selected) c.primaryContainer else Color.Transparent),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(title.ifBlank { stringResource(R.string.ai_empty) }, Modifier.weight(1f)
-                            .clickable { select(key) }.padding(12.dp), maxLines = 2,
-                            overflow = TextOverflow.Ellipsis, color = if (key == selected) c.onPrimaryContainer else c.onSurface)
-                        IconButton({ confirm = key }) { Icon(Icons.Default.Delete, stringResource(R.string.chat_clear)) }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(create, enabled = entries.size < Dialogs.MAX) { Text(stringResource(R.string.ai_new)) } },
-        dismissButton = { TextButton(close) { Text(stringResource(R.string.close)) } })
-    confirm?.let { key ->
-        AlertDialog(onDismissRequest = { confirm = null }, title = { Text(stringResource(R.string.ai_discard)) },
-            text = { Text(stringResource(R.string.ai_discard_note)) },
-            confirmButton = { TextButton({ delete(key) }) { Text(stringResource(R.string.chat_clear)) } },
-            dismissButton = { TextButton({ confirm = null }) { Text(stringResource(R.string.chat_cancel)) } })
     }
 }
 

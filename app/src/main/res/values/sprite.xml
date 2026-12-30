@@ -1,0 +1,28 @@
+<resources>
+    <string name="sprite_title">Character studio</string>
+    <string name="sprite_import">Add images</string>
+    <string name="sprite_green">Remove green background</string>
+    <string name="sprite_threshold">Green threshold · %1$d</string>
+    <string name="sprite_green_hint">Lower values remove more green. PNG transparency is preserved.</string>
+    <string name="sprite_size">Character size · %1$d dp</string>
+    <string name="sprite_speed">Frame duration · %1$d ms</string>
+    <string name="sprite_speak">Read replies aloud</string>
+    <string name="sprite_voice">Uses an offline system voice if one is available on this device.</string>
+    <string name="sprite_start">Show over other apps</string>
+    <string name="sprite_save">Save</string>
+    <string name="sprite_failed">Could not save your character. Check available storage and try again.</string>
+    <string name="sprite_invalid">Some files could not be added. Choose up to six images, each under 16 MB.</string>
+    <string name="sprite_guide">The first image is the resting pose. During replies the frames loop in order. With no images, your bot uses its avatar.</string>
+    <string name="sprite_count">Images · %1$d/6</string>
+    <string name="sprite_frame">Frame %1$d</string>
+    <string name="sprite_rest">Rest</string>
+    <string name="sprite_talking">Talking</string>
+    <string name="sprite_earlier">Move earlier</string>
+    <string name="sprite_later">Move later</string>
+    <string name="sprite_remove">Remove frame</string>
+    <string name="sprite_permission">Android may ask for permission to display the character over other apps.</string>
+    <string name="sprite_busy">Processing…</string>
+    <string name="lt_pitch">Voice pitch · %1$d%%</string>
+    <string name="lt_rate">Speech rate · %1$d%%</string>
+    <string name="lt_preview_voice">Listen to greeting</string>
+</resources>
