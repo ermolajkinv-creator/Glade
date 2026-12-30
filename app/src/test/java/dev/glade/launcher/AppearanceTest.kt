@@ -97,7 +97,7 @@ class AppearanceTest {
             opacity = 101, labelSize = 9).encode().replace("|AUTO|", "|OTHER|")
         assertEquals(original.copy(labelSize = 12), Appearance.decode(invalid))
         assertEquals(Appearance(), Appearance.decode(original.encode().substringBeforeLast('|')))
-        assertEquals(Appearance(), Appearance.decode("7" + original.encode().drop(1)))
+        assertEquals(Appearance(), Appearance.decode("8" + original.encode().drop(1)))
     }
 
     @Test fun visualPresetsRespectPrivacyAndDevicePreferences() {
@@ -185,9 +185,45 @@ class AppearanceTest {
     @Test fun visualPresetsKeepAccessibilityAndLayoutLock() {
         val fixed = Appearance(motion = Motion.OFF, springiness = 30, transition = Transition.SLIDE,
             launchZoom = false, backgroundDepth = 40, haptic = false, lockLayout = true,
+            launchEffect = LaunchEffect.LIFT, returnMotion = false, launchDuration = 320,
             doubleTap = HomeAction.CALCULATOR, swipeDown = HomeAction.TERRACODE)
         val updated = fixed.withPreset(Appearance(themed = true, paint = IconPaint.PASTEL))
         assertEquals(fixed.copy(themed = true, paint = IconPaint.PASTEL), updated)
+    }
+
+    @Test fun terraK22KeepsExistingSettingsAndLaunchSwitch() {
+        val old = "6|true|16777215|SOFT|48|5|false|true|LEAF|SYSTEM|DIGITAL|DUAL|true|6|" +
+            "false|false|75|4|8|SEARCH|APPS|FAST|11|8|64|10|true|true|true|false|" +
+            "DARK|MONO|0|1|2|3|4|5|6|7|8|true|true|14|115|true|false|false|12|false|" +
+            "false|true|false|FADE|20|30|false"
+        val migrated = Appearance.decode(old)
+        assertFalse(migrated.launchZoom)
+        assertEquals(LaunchEffect.MORPH, migrated.launchEffect)
+        assertTrue(migrated.returnMotion)
+        assertEquals(220, migrated.launchDuration)
+        assertEquals("7" + old.drop(1) + "|MORPH|true|220", migrated.encode())
+        assertEquals(migrated, Appearance.decode(migrated.encode()))
+    }
+
+    @Test fun appAnimationSettingsPersistEvenWhenMotionIsOff() {
+        for (effect in LaunchEffect.entries) for (motion in Motion.entries) {
+            for (ms in 140..320 step 20) for (enabled in listOf(true, false)) {
+                val value = Appearance(motion = motion, launchZoom = enabled, launchEffect = effect,
+                    returnMotion = !enabled, launchDuration = ms)
+                assertEquals(value, Appearance.decode(value.encode()))
+            }
+        }
+    }
+
+    @Test fun badAnimationFieldsRecoverWithoutAffectingOtherSettings() {
+        val base = Appearance(launchZoom = false, header = Header.HIDDEN, motion = Motion.FAST,
+            transition = Transition.FADE, innerColumns = 6)
+        val prefix = base.encode().removeSuffix("MORPH|true|220")
+        for (bad in listOf("0", "120", "141", "219", "319", "340", "", "invalid")) {
+            assertEquals(base.copy(launchEffect = LaunchEffect.DISSOLVE, returnMotion = false),
+                Appearance.decode(prefix + "DISSOLVE|false|" + bad))
+        }
+        assertEquals(base.copy(launchDuration = 160), Appearance.decode(prefix + "UNKNOWN|yes|160"))
     }
 
     @Test fun colorSyntax() {

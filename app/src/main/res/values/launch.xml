@@ -1,0 +1,14 @@
+<resources>
+    <string name="launch_animations">App animations</string>
+    <string name="launch_effect">Opening effect</string>
+    <string name="launch_morph">From icon</string>
+    <string name="launch_lift">Lift</string>
+    <string name="launch_dissolve">Dissolve</string>
+    <string name="launch_replay">Replay app animation</string>
+    <string name="launch_replay_tip">Tap the preview to replay. Android may adjust the transition.</string>
+    <string name="launch_duration">Duration</string>
+    <string name="launch_ms">%1$d ms</string>
+    <string name="launch_fast_tip">Fast mode shortens this to %1$d ms.</string>
+    <string name="launch_return">Animate return to Home</string>
+    <string name="launch_off_tip">Choose Standard or Fast to preview and adjust app animations.</string>
+</resources>

@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
             val base by model.state.collectAsStateWithLifecycle()
             var editor by rememberSaveable(reset) { mutableStateOf<String?>(null) }
             var tool by rememberSaveable(reset) { mutableStateOf<HomeAction?>(null) }
-            val scene = remember(reset) { MotionScene() }
+            val scene = remember { MotionScene() }
             GladeTheme(base.appearance) {
                 FoldWindow(this@MainActivity, base.appearance) {
                     CompositionLocalProvider(LocalEdits provides base.edits, LocalEditIcon provides { editor = it },
@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
                             if (entry != null) IconEditor(entry, model) { editor = null }
                             else if (!base.loading) LaunchedEffect(selected) { editor = null }
                         }
+                        LaunchHost(scene, reset)
                     }
                 }
             }
@@ -282,7 +283,7 @@ internal fun Context.open(intent: Intent, options: Bundle? = null): Boolean {
 internal fun Modifier.iconTile(dp: Int) = sizeIn(maxWidth = dp.dp, maxHeight = dp.dp).aspectRatio(1f)
 
 @Composable
-internal fun AppIcon(entry: AppEntry, model: LauncherViewModel, description: String?) {
+internal fun AppIcon(entry: AppEntry, model: LauncherViewModel, description: String?, registerLaunch: Boolean = true) {
     val style = LocalAppearance.current
     val colors = MaterialTheme.colorScheme
     val edit = LocalEdits.current[entry.id]
@@ -308,7 +309,8 @@ internal fun AppIcon(entry: AppEntry, model: LauncherViewModel, description: Str
         val mask = edit?.shape?.let { style.copy(shape = it) } ?: style
         val side = style.size * (edit?.scale ?: 100) / 100
         val shape = mask.iconShape()
-        val tile = Modifier.iconTile(side).clip(shape).then(
+        val anchor = if (registerLaunch) LocalScene.current.anchors.register(entry.id, icon) else Modifier
+        val tile = Modifier.iconTile(side).then(anchor).clip(shape).then(
             if (style.glassIcons) Modifier.border(1.dp, Color.White.copy(.46f), shape).drawWithCache {
                 val reflection = Brush.linearGradient(
                     0f to Color.White.copy(.43f), .45f to Color.White.copy(.12f),

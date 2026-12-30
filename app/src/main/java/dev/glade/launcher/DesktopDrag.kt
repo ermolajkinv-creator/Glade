@@ -140,6 +140,6 @@ internal fun DragPreview(drag: DesktopDrag, state: LauncherState, model: Launche
         if (held.folder) {
             val item = state.desktop.cells[held.source]
             if (item != null) FolderIcon(item, state.apps.associateBy { it.id }, model)
-        } else if (icon != null) AppIcon(icon, model, null)
+        } else if (icon != null) AppIcon(icon, model, null, registerLaunch = false)
     }
 }

@@ -60,7 +60,7 @@ class TerraAssistActivity : ComponentActivity() {
             val state by model.state.collectAsStateWithLifecycle()
             GladeTheme(state.appearance) {
                 FoldWindow(this@TerraAssistActivity, state.appearance) {
-                    CompositionLocalProvider(LocalEdits provides state.edits) {
+                    CompositionLocalProvider(LocalEdits provides state.edits, LocalScene provides remember { MotionScene() }) {
                         TerraPanel(HomeAction.TERRACODE, state, model, ::finish)
                     }
                 }
@@ -205,7 +205,7 @@ internal fun TerraPanel(start: HomeAction, state: LauncherState, model: Launcher
                                         Text(stringResource(R.string.tc_choose))
                                         apps.forEach { entry ->
                                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                                .clickable { launch(entry); close() }.padding(6.dp),
+                                                .launchResult(entry.id) { launch(entry); close() }.padding(6.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
                                                 Box(Modifier.size(42.dp)) { AppIcon(entry, model, null) }
                                                 Text(entry.caption(state.edits), Modifier.weight(1f).padding(start = 12.dp),

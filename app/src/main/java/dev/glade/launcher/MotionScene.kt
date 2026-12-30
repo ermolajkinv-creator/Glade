@@ -14,20 +14,18 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 internal class MotionScene {
     private var last: Pair<String, Rect>? = null
     var folderOrigin: Rect? = null
-    var launching by mutableStateOf(false)
+    val anchors = LaunchAnchors()
+    val motion = LaunchMotion()
 
     fun mark(id: String, coordinates: LayoutCoordinates?, folder: Boolean = false) {
         val bounds = coordinates?.takeIf { it.isAttached }?.boundsInRoot()?.takeUnless { it.isEmpty }
         if (folder) folderOrigin = bounds
+        anchors.mark(id, coordinates)
         last = bounds?.let { id to it }
     }
 
@@ -73,29 +71,37 @@ internal fun Appearance.drawerExit(): ExitTransition {
     }
 }
 
-// Use ordinary ActivityOptions. The platform decides whether to honor a launcher
-// transition. No screenshots of other apps or special system permissions are used.
+// Snapshot the tapped artwork before its row, drawer or folder leaves composition.
+// Standalone assist finishes immediately and intentionally uses an ordinary launch.
 @Composable
 internal fun launchHandler(model: LauncherViewModel): (AppEntry) -> Unit {
     val context = LocalContext.current
     val view = LocalView.current
     val scene = LocalScene.current
     val style = LocalAppearance.current
-    return { entry ->
-        val origin = scene.consume(entry.id)
-        val animate = style.launchZoom && style.motion != Motion.OFF && origin != null && view.isAttachedToWindow
-        val options = if (animate) {
-            ActivityOptions.makeScaleUpAnimation(view,
-                origin.left.roundToInt(), origin.top.roundToInt(), origin.width.roundToInt().coerceAtLeast(1),
-                origin.height.roundToInt().coerceAtLeast(1)).toBundle()
+    return launch@{ entry ->
+        val tile = scene.consume(entry.id)
+        val motion = scene.motion
+        if (motion.outgoing != null) return@launch
+        val anchor = if (motion.hosted && view.isAttachedToWindow && style.animateLaunch()) {
+            scene.anchors.find(entry.id, tile) ?: tile?.let { LaunchAnchor(it, null) }
         } else null
         val intent = Intent.makeMainActivity(entry.component).addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
         )
-        if (context.open(intent, options)) {
-            scene.launching = animate
-            model.launched(entry.id)
+        fun open(animated: Boolean): Boolean {
+            val options = if (animated) {
+                val enter = when (style.launchEffect) {
+                    LaunchEffect.MORPH -> R.anim.terrak_reveal
+                    LaunchEffect.LIFT -> R.anim.terrak_lift
+                    LaunchEffect.DISSOLVE -> R.anim.terrak_dissolve
+                }
+                ActivityOptions.makeCustomAnimation(context, enter, R.anim.terrak_hold).toBundle()
+            } else null
+            return context.open(intent, options).also { ok -> if (ok) model.launched(entry.id) }
         }
+        if (anchor == null) open(false)
+        else motion.outgoing = Departure(entry.id, anchor, style, ::open)
     }
 }
 
@@ -109,28 +115,19 @@ internal fun rememberLauncher(entry: AppEntry?, model: LauncherViewModel): () ->
 internal fun SceneLayers(overlay: Boolean, folder: Boolean, content: @Composable () -> Unit) {
     val scene = LocalScene.current
     val style = LocalAppearance.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, scene) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) scene.launching = false
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
-    LaunchedEffect(scene.launching) {
-        if (scene.launching) {
-            delay(1000)
-            scene.launching = false
-        }
-    }
     val target = when {
         style.motion == Motion.OFF || style.transition == Transition.FADE -> 0f
-        scene.launching -> .85f
         folder -> 1f
         overlay -> .6f
         else -> 0f
     }
-    val depth = animateFloatAsState(target * style.backgroundDepth / 100f, style.response(220), label = "Depth")
+    val resting = animateFloatAsState(target, style.response(220), label = "Depth")
+    val amount = style.backgroundDepth / 100f
+    // Each layer reads the same frame clock. A new launch can overtake a
+    // returning icon without first resetting the desktop to its resting size.
+    val depth = remember(scene, amount, resting) {
+        derivedStateOf { maxOf(resting.value, scene.motion.depth) * amount }
+    }
     CompositionLocalProvider(LocalDepth provides depth, content = content)
 }
 

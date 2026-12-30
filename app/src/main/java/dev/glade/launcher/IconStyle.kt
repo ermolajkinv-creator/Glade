@@ -134,7 +134,7 @@ internal fun IconEditor(entry: AppEntry, model: LauncherViewModel, close: () -> 
                     // Only the preview sees the draft. Dismissing leaves every live shortcut untouched.
                     CompositionLocalProvider(LocalEdits provides mapOf(entry.id to draft)) {
                         Box(Modifier.size((style.size * 1.2f).dp), contentAlignment = Alignment.Center) {
-                            AppIcon(entry, model, null)
+                            AppIcon(entry, model, null, registerLaunch = false)
                         }
                         Column(Modifier.weight(1f)) {
                             Text(entry.caption(LocalEdits.current), style = MaterialTheme.typography.titleMedium,

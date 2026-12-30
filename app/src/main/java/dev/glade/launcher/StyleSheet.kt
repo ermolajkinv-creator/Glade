@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -278,7 +279,10 @@ private fun NumberSlider(label: Int, value: Int, range: IntRange, step: Int = 1,
         Text(unit, color = MaterialTheme.colorScheme.primary)
     }
     Slider(value = value.toFloat(), onValueChange = { change(it.roundToInt()) },
-        modifier = Modifier.semantics { contentDescription = title },
+        modifier = Modifier.semantics {
+            contentDescription = title
+            stateDescription = unit
+        },
         valueRange = range.first.toFloat()..range.last.toFloat(), steps = (range.last - range.first) / step - 1)
 }
 
@@ -352,22 +356,12 @@ private fun GridOptions(draft: Appearance, edit: (Appearance) -> Unit) {
 
 @Composable
 private fun GestureOptions(draft: Appearance, edit: (Appearance) -> Unit) {
-    val actions = listOf(HomeAction.NONE to R.string.studio_none, HomeAction.STYLE to R.string.studio_style,
-        HomeAction.APPS to R.string.studio_apps, HomeAction.WIDGETS to R.string.studio_widgets,
-        HomeAction.SEARCH to R.string.studio_action_search, HomeAction.SETTINGS to R.string.studio_settings,
-        HomeAction.TERRACODE to R.string.studio_code, HomeAction.CALCULATOR to R.string.studio_calc,
-        HomeAction.NOTES to R.string.studio_notes)
-    Hint(R.string.studio_empty)
-    Hint(R.string.studio_code_tip)
-    Toggle(R.string.studio_haptic, draft.haptic) { edit(draft.copy(haptic = it)) }
-    Choices(R.string.studio_pull, draft.swipeDown, actions) { edit(draft.copy(swipeDown = it)) }
-    Choices(R.string.studio_twice, draft.doubleTap, actions) { edit(draft.copy(doubleTap = it)) }
-    HorizontalDivider(Modifier.padding(vertical = 12.dp))
     Choices(R.string.studio_motion, draft.motion, listOf(Motion.STANDARD to R.string.studio_normal,
         Motion.FAST to R.string.studio_fast, Motion.OFF to R.string.studio_off)) {
         edit(draft.copy(motion = it))
     }
     if (draft.motion != Motion.OFF) {
+        LaunchOptions(draft, edit)
         Choices(R.string.studio_animate, draft.transition, listOf(Transition.FLUID to R.string.transition_fluid,
             Transition.SLIDE to R.string.transition_slide, Transition.FADE to R.string.transition_fade)) {
             edit(draft.copy(transition = it))
@@ -378,7 +372,46 @@ private fun GestureOptions(draft: Appearance, edit: (Appearance) -> Unit) {
         NumberSlider(R.string.studio_depth, draft.backgroundDepth, 0..100, 5, "${draft.backgroundDepth}%") {
             edit(draft.copy(backgroundDepth = it))
         }
-        Toggle(R.string.studio_zoom, draft.launchZoom) { edit(draft.copy(launchZoom = it)) }
+    } else Hint(R.string.launch_off_tip)
+    HorizontalDivider(Modifier.padding(vertical = 12.dp))
+    val actions = listOf(HomeAction.NONE to R.string.studio_none, HomeAction.STYLE to R.string.studio_style,
+        HomeAction.APPS to R.string.studio_apps, HomeAction.WIDGETS to R.string.studio_widgets,
+        HomeAction.SEARCH to R.string.studio_action_search, HomeAction.SETTINGS to R.string.studio_settings,
+        HomeAction.TERRACODE to R.string.studio_code, HomeAction.CALCULATOR to R.string.studio_calc,
+        HomeAction.NOTES to R.string.studio_notes)
+    Hint(R.string.studio_empty)
+    Hint(R.string.studio_code_tip)
+    Toggle(R.string.studio_haptic, draft.haptic) { edit(draft.copy(haptic = it)) }
+    Choices(R.string.studio_pull, draft.swipeDown, actions) { edit(draft.copy(swipeDown = it)) }
+    Choices(R.string.studio_twice, draft.doubleTap, actions) { edit(draft.copy(doubleTap = it)) }
+}
+
+@Composable
+private fun LaunchOptions(draft: Appearance, edit: (Appearance) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)
+        .background(colors.surfaceContainer, RoundedCornerShape(24.dp)).padding(horizontal = 14.dp)) {
+        Toggle(R.string.launch_animations, draft.launchZoom) { edit(draft.copy(launchZoom = it)) }
+        if (draft.launchZoom) {
+            HorizontalDivider()
+            Choices(R.string.launch_effect, draft.launchEffect, listOf(
+                LaunchEffect.MORPH to R.string.launch_morph,
+                LaunchEffect.LIFT to R.string.launch_lift,
+                LaunchEffect.DISSOLVE to R.string.launch_dissolve
+            )) { edit(draft.copy(launchEffect = it)) }
+            LaunchPreview(draft, Modifier.fillMaxWidth().padding(vertical = 6.dp))
+            Hint(R.string.launch_replay_tip)
+            NumberSlider(R.string.launch_duration, draft.launchDuration,
+                launchDurations.first..launchDurations.last, launchDurations.step,
+                stringResource(R.string.launch_ms, draft.launchDuration)) {
+                edit(draft.copy(launchDuration = it))
+            }
+            if (draft.motion == Motion.FAST) {
+                Text(stringResource(R.string.launch_fast_tip, draft.motion.duration(draft.launchDuration)),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+            Toggle(R.string.launch_return, draft.returnMotion) { edit(draft.copy(returnMotion = it)) }
+        }
     }
 }
 
@@ -601,7 +634,7 @@ private fun IconPreview(state: LauncherState, model: LauncherViewModel, page: St
                                 contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.Add, null, tint = colors.onPrimaryContainer)
                             }
-                        } else AppIcon(entry, model, null)
+                        } else AppIcon(entry, model, null, registerLaunch = false)
                     }
                 }
             }

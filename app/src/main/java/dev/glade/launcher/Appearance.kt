@@ -6,6 +6,7 @@ internal enum class Backdrop { MIST, AURORA, GRADIENT, CORAL, IRIS, TIDE, SYSTEM
 internal enum class Tone { SYSTEM, LIGHT, DARK }
 internal enum class IconPaint { THEME, PASTEL, VIVID, MONO, INVERTED }
 internal enum class Transition { FLUID, SLIDE, FADE }
+internal enum class LaunchEffect { MORPH, LIFT, DISSOLVE }
 internal enum class Header { GLANCE, FLOWER, DIGITAL, HIDDEN }
 internal enum class FoldMode { AUTO, SINGLE, DUAL }
 internal enum class HomeAction { NONE, STYLE, APPS, WIDGETS, SETTINGS, SEARCH, TERRACODE, CALCULATOR, NOTES }
@@ -13,6 +14,8 @@ internal enum class Motion { STANDARD, FAST, OFF }
 
 internal const val DEFAULT_ICON_DP = 72
 internal const val MAX_ICON_DP = 92
+internal val launchDurations = 140..320 step 20
+private const val DEFAULT_LAUNCH_MS = 220
 
 internal data class Appearance(
     val themed: Boolean = false,
@@ -70,7 +73,10 @@ internal data class Appearance(
     val transition: Transition = Transition.FLUID,
     val springiness: Int = 55,
     val backgroundDepth: Int = 65,
-    val launchZoom: Boolean = true
+    val launchZoom: Boolean = true,
+    val launchEffect: LaunchEffect = LaunchEffect.MORPH,
+    val returnMotion: Boolean = true,
+    val launchDuration: Int = DEFAULT_LAUNCH_MS
 ) {
     // Upsize gently on the inner display without shrinking an already large icon.
     fun autoInnerSize(): Int = maxOf(size, minOf(size + 4, 80))
@@ -81,11 +87,12 @@ internal data class Appearance(
         motion = motion, iconBounce = iconBounce, fold = fold, swapPanes = swapPanes,
         innerColumns = innerColumns, innerSize = innerSize, innerDrawerColumns = innerDrawerColumns,
         lockLayout = lockLayout, haptic = haptic, transition = transition, springiness = springiness,
-        backgroundDepth = backgroundDepth, launchZoom = launchZoom
+        backgroundDepth = backgroundDepth, launchZoom = launchZoom,
+        launchEffect = launchEffect, returnMotion = returnMotion, launchDuration = launchDuration
     )
 
     // All values are fixed-format primitives or enum names. Do not store free text here.
-    fun encode() = listOf(6, themed, accent ?: "", shape.name, size, columns, labels, dock,
+    fun encode() = listOf(7, themed, accent ?: "", shape.name, size, columns, labels, dock,
         panel.name, backdrop.name, header.name, fold.name, swapPanes, dockCount, search,
         suggestions, opacity, folderColumns, drawerColumns, swipeDown.name, doubleTap.name,
         motion.name, labelSize, innerColumns, innerSize, innerDrawerColumns, drawerList,
@@ -93,7 +100,8 @@ internal data class Appearance(
         labelColor ?: "", dockColor ?: "", searchColor ?: "", folderColor ?: "", drawerColor ?: "",
         gradientTop, gradientBottom, glassDock, glassFolders, dockRadius, dockSize, searchAbove,
         showBattery, showAlarm, rowGap, labelPills, boldLabels, lockLayout, haptic, transition.name,
-        springiness, backgroundDepth, launchZoom).joinToString("|")
+        springiness, backgroundDepth, launchZoom, launchEffect.name, returnMotion,
+        launchDuration).joinToString("|")
 
     companion object {
         private inline fun <reified E : Enum<E>> String?.choice(default: E): E =
@@ -108,6 +116,7 @@ internal data class Appearance(
                 p.size == 23 && p[0] == "4" -> 4
                 p.size == 30 && p[0] == "5" -> 5
                 p.size == 57 && p[0] == "6" -> 6
+                p.size == 60 && p[0] == "7" -> 7
                 else -> return Appearance()
             }
             fun flag(index: Int, default: Boolean) = p.getOrNull(index)?.toBooleanStrictOrNull() ?: default
@@ -120,7 +129,7 @@ internal data class Appearance(
             val size = if (version < 3) number(4, 40..64, DEFAULT_ICON_DP).takeUnless { it == 52 }
                 ?: DEFAULT_ICON_DP else number(4, 40..MAX_ICON_DP, DEFAULT_ICON_DP)
             val header = when (version) {
-                4, 5, 6 -> p[10].choice(Header.GLANCE)
+                in 4..7 -> p[10].choice(Header.GLANCE)
                 3 -> if (flag(10, true)) Header.GLANCE else Header.DIGITAL
                 else -> Header.GLANCE
             }
@@ -182,7 +191,11 @@ internal data class Appearance(
                 transition = p.getOrNull(53).choice(Transition.FLUID),
                 springiness = number(54, 0..100, 55),
                 backgroundDepth = number(55, 0..100, 65),
-                launchZoom = flag(56, true)
+                launchZoom = flag(56, true),
+                launchEffect = p.getOrNull(57).choice(LaunchEffect.MORPH),
+                returnMotion = flag(58, true),
+                launchDuration = p.getOrNull(59)?.toIntOrNull()?.takeIf { it in launchDurations }
+                    ?: DEFAULT_LAUNCH_MS
             )
         }
     }

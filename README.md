@@ -1,8 +1,8 @@
 # TerraK
 
-[Скачать APK 2.2.0 · Download](https://github.com/ermolajkinv-creator/Glade/releases/tag/v2.2.0) · [English](#english) · [GPL-3.0](LICENSE)
+[Скачать APK 2.3.0 · Download](https://github.com/ermolajkinv-creator/Glade/releases/tag/v2.3.0) · [English](#english) · [GPL-3.0](LICENSE)
 
-Лаунчер для Android 8 и новее. TerraK продолжает Glade Home. Установи обновление поверх TerraK 2.0–2.1 или Glade Home 1.1–1.3, чтобы сохранить виджеты, папки, ярлыки и избранное. Тестовый Glade 1.0 использует другой пакет и остаётся отдельно.
+Лаунчер для Android 8 и новее. TerraK продолжает Glade Home. Установи обновление поверх TerraK 2.0–2.2 или Glade Home 1.1–1.3, чтобы сохранить виджеты, папки, ярлыки и избранное. Тестовый Glade 1.0 использует другой пакет и остаётся отдельно.
 
 **Попробовать** можно из списка приложений. Чтобы заменить основной рабочий стол, открой **шестерёнку → Стол → Выбрать основной лаунчер → TerraK**. Та же кнопка позволяет вернуться к прежнему лаунчеру.
 
@@ -13,6 +13,21 @@
 </p>
 
 *Снимки с тестовыми приложениями.* [Полностью раскрытый экран](docs/unfolded.png) · [Горизонтальный сгиб](docs/tabletop.png) · [Настройка значка](docs/icon.png)
+
+## Параллельные анимации
+
+<p>
+  <img src="docs/parallel.webp" height="384" alt="Переход из Музыки в Почту" />
+  <img src="docs/gestures.png" height="384" alt="Жесты и предпросмотр эффекта в Студии" />
+</p>
+
+*Кадры TerraK с тестовыми приложениями «Музыка» и «Почта». Движение замедлено в четыре раза.*
+
+Открой **Студия TerraK → Жесты → Анимации приложений**. Выбери «Из иконки», «Подъём» или «Проявление». Коснись миниатюры, чтобы повторить переход, затем нажми **Применить**. По умолчанию выбран первый эффект и длительность 220 мс. Ползунок меняет её от 140 до 320 мс. Режим «Быстро» делит время пополам.
+
+При нажатии на значок приложения сетка и док отдаляются, обои приближаются, а значок раскрывается в цвете приложения. TerraK передаёт запуск Android ещё во время движения. Вернувшись домой, можешь сразу открыть следующее приложение, пока предыдущее сворачивается. Выключатель «Анимация возврата» управляет этим эффектом отдельно.
+
+На Fold переход остаётся в пределах выбранной панели. Android и оболочка телефона управляют окном самого приложения и могут изменить финальную часть перехода. Лаунчер использует значок приложения и не записывает содержимое чужих окон.
 
 ## TerraCode
 
@@ -67,7 +82,7 @@
 
 Чтобы запомнить свой вариант оформления, нажми **Сохранить как «Стиль 1» → Применить**. Доступно три слота. Пресеты сохраняют твои жесты, выбор режима Fold, скорость анимаций и настройку истории.
 
-Студия позволяет настроить упругость, глубину фона, приближение, три варианта переходов и стеклянное оформление папок и дока. Анимацией запуска другого приложения управляет Android. Можно закрепить раскладку или отменить последнее перемещение через меню рабочего стола.
+Студия позволяет настроить упругость, глубину фона, переходы и стеклянное оформление папок и дока. Можно закрепить раскладку или отменить последнее перемещение через меню рабочего стола.
 
 ## Приложения и виджеты
 
@@ -88,7 +103,7 @@
 
 ## English
 
-TerraK is the next version of Glade Home. Install the signed APK over TerraK 2.0–2.1 or Glade Home 1.1–1.3 for an in-place update. Your existing wallpaper, icon choices, shortcuts, folders, widgets and favorites carry over. The original debug app uses a separate package.
+TerraK is the next version of Glade Home. Install the signed APK over TerraK 2.0–2.2 or Glade Home 1.1–1.3 for an in-place update. Your existing wallpaper, icon choices, shortcuts, folders, widgets and favorites carry over. The original debug app uses a separate package.
 
 Open **TerraK Studio → Home → Pixel → Apply** to switch to the new design. The gear, a downward swipe, or a long press on empty space opens customization. To use TerraK as your default, select **Home → Choose default launcher**.
 
@@ -97,6 +112,14 @@ Open **TerraK Studio → Home → Pixel → Apply** to switch to the new design.
 - Long press a shortcut on the desktop, inside a folder or in the drawer to customize its name, size and shape. Search matches the original name and the alias. Switch between grid and list using the button next to search. Glass highlights and spring feedback are optional.
 - **Fold → Inner display** controls icon size and both grids. Each display remembers its shortcut positions and widget dimensions. The two displays share shortcuts, folder contents and widget IDs. On wide desktops widgets can share a row or span both columns.
 - Auto uses one workspace when fully open. When a half-open posture or display gap is reported, widgets and apps move to separate panes around the hinge if there is enough space. Swap the panes for left-handed or tabletop use. Without hinge data, windows at least 600 × 440 dp use the inner layout. Dual panes can be selected manually at 480 dp wide.
+
+### Parallel app animations
+
+[Watch the transition at quarter speed](docs/parallel.webp) · [Settings preview](docs/gestures.png)
+
+Go to **TerraK Studio → Gestures → App animations**. Pick From icon, Lift or Dissolve, tap the preview to replay it, then choose **Apply**. The default is From icon at 220 ms. Set a duration between 140 and 320 ms, or halve it by choosing Fast. Return motion has its own switch.
+
+TerraK moves the grid, dock, wallpaper and icon together and starts the Android task while the animation is running. You can tap another icon before the previous one finishes returning to Home. On foldable screens the animation stays in the source pane. TerraK uses the launcher icon without capturing other apps. Android controls the final window transition.
 
 ### Built-in TerraCode
 
