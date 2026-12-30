@@ -1,0 +1,24 @@
+<resources>
+    <string name="add_apps">Add apps</string>
+    <string name="drag_tip">Or hold an app in All apps and drag it here</string>
+    <string name="pin">Add to Home</string>
+    <string name="unpin">Remove from Home</string>
+    <string name="make_folder">Create folder</string>
+    <string name="add_to_folder">Add to folder</string>
+    <string name="edit_folder">Open folder</string>
+    <string name="folder">Folder</string>
+    <string name="folder_title">Folder name</string>
+    <string name="rename">Rename</string>
+    <string name="extract">Move to Home</string>
+    <string name="remove_member">Remove from folder</string>
+    <string name="no_space">No more space on the home screen</string>
+    <string name="already_here">Shortcut already added</string>
+    <string name="actions">Actions</string>
+    <string name="edit_widget">Widget options</string>
+    <string name="taller">Make taller</string>
+    <string name="shorter">Make shorter</string>
+    <string name="higher">Move up</string>
+    <string name="lower">Move down</string>
+    <string name="remove_widget">Remove widget</string>
+    <string name="hide_drawer">Close app drawer</string>
+</resources>

@@ -12,6 +12,21 @@ class AppearanceTest {
         assertEquals(Appearance(), Appearance.decode(Appearance().encode()))
     }
 
+    @Test fun keepsOldDockAndIconPreferencesOnUpgrade() {
+        val old = "1|true|22|TILE|40|6|false|false"
+        val expected = Appearance(true, 22, IconShape.TILE, 40, 6, labels = false, dock = false)
+        assertEquals(expected, Appearance.decode(old))
+        assertEquals(expected, Appearance.decode(Appearance.decode(old).encode()))
+        assertEquals(expected, Appearance.decode("2|true|22|TILE|40|6|false|false|UNKNOWN"))
+    }
+
+    @Test fun everyShapePersistsWithBothColorModes() {
+        for (panel in PanelShape.entries) for (shape in IconShape.entries) for (themed in listOf(true, false)) {
+            val style = Appearance(themed = themed, shape = shape, panel = panel)
+            assertEquals(style, Appearance.decode(style.encode()))
+        }
+    }
+
     @Test fun badSettingsRecover() {
         assertEquals(Appearance(), Appearance.decode(null))
         assertEquals(Appearance(), Appearance.decode("1|oops|16777216|other|-1|72|oops|oops"))

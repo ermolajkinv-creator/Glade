@@ -1,0 +1,12 @@
+<resources>
+    <string name="shape_squircle">Сквиркл</string>
+    <string name="shape_flower">Цветок</string>
+    <string name="shape_clover">Клевер</string>
+    <string name="shape_diamond">Ромб</string>
+    <string name="shape_leaf">Лист</string>
+    <string name="panel_style">Форма панелей</string>
+    <string name="panel_rounded">Классика</string>
+    <string name="panel_compact">Компактная</string>
+    <string name="panel_leaf">Асимметрия</string>
+    <string name="panel_scope">Меняет форму дока, папок, часов и виджетов.</string>
+</resources>

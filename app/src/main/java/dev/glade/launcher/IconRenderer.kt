@@ -3,26 +3,24 @@ package dev.glade.launcher
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.PorterDuff
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.drawable.toBitmap
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Render on a worker thread. The UI clips the finished tile to the selected shape. */
 internal fun renderIcon(drawable: Drawable, size: Int, ink: Int?, paper: Int): Bitmap {
-    if (ink == null) return drawable.toBitmap(size, size, Bitmap.Config.ARGB_8888)
-
     val bitmap = createBitmap(size, size)
     val canvas = Canvas(bitmap)
-    val pixels = IntArray(size * size)
     val adaptive = drawable as? AdaptiveIconDrawable
-    val mono = if (Build.VERSION.SDK_INT >= 33) adaptive?.monochrome else null
     // Adaptive artwork has a 108 dp viewport for a 72 dp tile. Draw layers directly so
     // a system circle mask never gets baked into a rounded-square Glade tile.
-    val bleed = (size * AdaptiveIconDrawable.getExtraInsetFraction()).roundToInt()
+    // Reserve a little extra safe area for the narrow points of the flower and diamond.
+    // Expand both layers equally to keep background and foreground details registered.
+    val bleed = (size * AdaptiveIconDrawable.getExtraInsetFraction() * .76f).roundToInt()
     fun paint(layer: Drawable?, inset: Int) {
         if (layer == null) return
         val saved = layer.copyBounds()
@@ -34,6 +32,28 @@ internal fun renderIcon(drawable: Drawable, size: Int, ink: Int?, paper: Int): B
         }
     }
 
+    fun drawArtwork() {
+        if (adaptive != null) {
+            paint(adaptive.background, -bleed)
+            paint(adaptive.foreground, -bleed)
+        } else {
+            paint(drawable, size / 9)
+        }
+    }
+    if (ink == null) {
+        drawArtwork()
+        // Transparent legacy icons need a backing so the new silhouette is visible.
+        // Choose a dark one for pale artwork without ever tinting the artwork itself.
+        if (adaptive == null) {
+            val pixels = IntArray(size * size)
+            bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
+            canvas.drawColor(legacyBackdrop(pixels), PorterDuff.Mode.DST_OVER)
+        }
+        return bitmap
+    }
+
+    val pixels = IntArray(size * size)
+    val mono = if (Build.VERSION.SDK_INT >= 33) adaptive?.monochrome else null
     val useMask = if (mono != null) {
         paint(mono, -bleed)
         bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
@@ -42,12 +62,7 @@ internal fun renderIcon(drawable: Drawable, size: Int, ink: Int?, paper: Int): B
     } else false
     if (!useMask) {
         bitmap.eraseColor(Color.TRANSPARENT)
-        if (adaptive != null) {
-            paint(adaptive.background, -bleed)
-            paint(adaptive.foreground, -bleed)
-        } else {
-            paint(drawable, size / 9)
-        }
+        drawArtwork()
         bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
     }
     tintIconPixels(pixels, size, ink, paper, useMask)
@@ -56,6 +71,17 @@ internal fun renderIcon(drawable: Drawable, size: Int, ink: Int?, paper: Int): B
 }
 
 private fun Int.channel(shift: Int) = (this ushr shift) and 255
+
+internal fun legacyBackdrop(pixels: IntArray): Int {
+    var brightness = 0L
+    var count = 0
+    for (pixel in pixels) {
+        if (pixel ushr 24 < 64) continue
+        brightness += 3 * pixel.channel(16) + 6 * pixel.channel(8) + pixel.channel(0)
+        count++
+    }
+    return if (brightness > count * 2050L) 0xff303236.toInt() else Color.WHITE
+}
 
 /** Infer the background from the first and last opaque pixel on each scanline.
  * RGB distance keeps marks visible even when the artwork has uniform luminance.

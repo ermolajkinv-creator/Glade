@@ -7,6 +7,11 @@ class IconRendererTest {
     private val ink = 0xff143050.toInt()
     private val paper = 0xffdef2ff.toInt()
 
+    @Test fun legacyIconsKeepContrastEvenWhenPaleAndTransparent() {
+        assertEquals(0xff303236.toInt(), legacyBackdrop(intArrayOf(0, -1, 0, 0, 0)))
+        assertEquals(-1, legacyBackdrop(intArrayOf(0x00ffffff, 0xff122133.toInt())))
+    }
+
     @Test fun monochromeUsesOnlyAlphaAndPreservesSoftEdges() {
         val art = intArrayOf(0x00123456, 0x80000000.toInt(), -1, 0xff000000.toInt())
         tintIconPixels(art, 2, ink, paper, useMask = true)

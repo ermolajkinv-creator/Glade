@@ -1,22 +1,60 @@
 # Glade Home
 
-[Скачать APK 1.1.1 · Download for Android](https://github.com/ermolajkinv-creator/Glade/releases/tag/v1.1.1) · [Glade 1.0 debug](https://raw.githubusercontent.com/ermolajkinv-creator/Glade/eec6c6fe1b412a3edfd5b8fb4ae3249e61c2dcab/Glade-debug.apk)
+[Скачать APK 1.2.0 · Download for Android](https://github.com/ermolajkinv-creator/Glade/releases/tag/v1.2.0) · [English](#english) · [Glade 1.0 debug](https://raw.githubusercontent.com/ermolajkinv-creator/Glade/eec6c6fe1b412a3edfd5b8fb4ae3249e61c2dcab/Glade-debug.apk)
 
-Лаунчер для Android 8 и новее. Glade Home устанавливается рядом с тестовым Glade 1.0. У каждой версии своё избранное. Можно попробовать лаунчер, не меняя основной рабочий стол.
+Лаунчер для Android 8 и новее. Открой Glade Home из списка приложений, чтобы попробовать его. Чтобы сменить рабочий стол, нажми **шестерёнку → Выбрать основной лаунчер → Glade Home**. Здесь же можно вернуть прежний лаунчер. Тестовый Glade 1.0 устанавливается отдельно и хранит свои настройки.
 
-## Как настроить
+## Рабочий стол и папки
 
-1. Нажми шестерёнку или удерживай свободное место на рабочем столе. Включи **Перекрасить иконки**. Цвета системы зависят от палитры Android 12 и новее. На старых версиях по умолчанию используется зелёная палитра Glade.
-2. Выбери готовый оттенок или нажми **Свой цвет** и введи код, например `#4267C5`. Glade подберёт контрастную пару оттенков. Выбери форму и размер значков. Предпросмотр показывает приложения с телефона.
-3. Настрой подписи, сетку и фон дока. Нажми **Применить**. Кнопка **Сбросить** возвращает стандартные настройки в предпросмотре. Избранное сохранится.
-4. Нажми плюс в доке, чтобы добавить приложение. Удерживай его для замены или удаления из дока. Смахни вверх для поиска по приложениям.
-5. Чтобы сделать Glade основным, открой шестерёнку → **Выбрать основной лаунчер** → **Glade Home**. Здесь же можно вернуть прежний лаунчер.
+- **Поиск.** Смахни вверх или нажми **Все приложения**. Введи часть названия. Удерживай значок и отпусти, чтобы открыть меню приложения.
+- **Ярлыки.** Нажми **+** рядом с кнопкой **Все приложения** или перетащи значок из списка. Для перетаскивания удерживай значок и, не отпуская палец, сдвинь его на нужную ячейку. У края экрана рабочий стол прокручивается. В сетке до 120 ячеек.
+- **Папки.** Перетащи один ярлык на другой или удерживай ярлык и выбери **Создать папку**. Открой папку, нажми название, введи до 40 символов и подтверди галочкой. Кнопка **Добавить в папку** открывает список приложений.
+- **Порядок.** Удерживай значок в папке, чтобы перенести его на рабочий стол или убрать из папки. Когда остаётся одно приложение, папка становится ярлыком. Если переместить целую папку на занятую ячейку, значки поменяются местами. Удаление ярлыка с рабочего стола сохраняет приложение на телефоне.
+- **Док.** Нажми свободное место в нижней панели, чтобы занять один из четырёх слотов. Удерживай избранное приложение для замены или удаления из дока.
 
-Оформление действует только внутри Glade. На Android 13 и новее лаунчер использует одноцветный значок, если приложение его предоставляет. Для остальных значков Glade создаёт двухцветный вариант локально. Мелкие детали сложных логотипов могут отличаться от оригинала. Чтобы вернуть исходные иконки, выключи перекраску.
+## Виджеты
+
+Нажми **⊕ под шестерёнкой**, найди виджет по названию или приложению и выбери его. Если Android запросит разрешение, подтверди добавление. Некоторые приложения затем открывают свои настройки.
+
+До 12 виджетов располагаются под часами на всю ширину рабочей области. Открой **⋮** у виджета, чтобы изменить высоту в пределах 96–400 dp, переместить его выше или ниже либо убрать. Список зависит от установленных приложений и поддержки виджетов на устройстве.
+
+## Стиль Glade
+
+Нажми шестерёнку или удерживай свободное место на рабочем столе. Оформление меняется только в Glade.
+
+- Выбери одну из восьми форм иконок и размер 40–64 dp. Формы работают и с исходными цветами. Для часов, дока, окна папки и виджетов есть три формы панелей.
+- Включи **Перекрасить иконки**. Используй системную палитру Android 12+, один из шести оттенков или **Свой цвет**, например `#4267C5`. На более ранних версиях Android по умолчанию используется зелёная палитра Glade.
+- Настрой подписи, фон дока и сетку. Доступны автоматический подбор и 3–6 столбцов. На узком экране Glade уменьшит число столбцов, если значки не помещаются.
+- **Применить** сохраняет изменения. **Отмена** закрывает предпросмотр. **Сбросить** возвращает стандартное оформление в предпросмотре, сохраняя ярлыки и избранное.
+
+На Android 13+ Glade использует одноцветный значок приложения, если он доступен. Для остальных значков лаунчер локально создаёт двухцветный вариант. Мелкие детали логотипов могут упроститься. Чтобы вернуть исходные цвета, выключи перекраску.
 
 ## English
 
-Glade Home is a Kotlin and Jetpack Compose launcher for Android 8.0 and newer. It uses Material You dynamic colors on Android 12+ with a green fallback. Themed icons use monochrome artwork on Android 13+ where available and a local two-tone conversion otherwise. The launcher works offline.
+Glade Home is an offline Kotlin and Jetpack Compose launcher for Android 8.0 and newer. Open it from your current launcher to try it. To switch, tap the **gear → Choose default launcher → Glade Home**. Use the same menu to switch back. Menu names vary by device.
+
+### Home and folders
+
+- Swipe up or tap **All apps**. Search by any part of a name. Hold and release an icon for **Add to Home**, **App info** or **Uninstall**. Android confirms uninstallation and may protect some apps.
+- Tap **+** beside **All apps** to pin a shortcut. To choose a position, hold an app in the drawer and drag it onto Home. Move near the top or bottom edge to scroll. Home supports up to 120 grid cells.
+- Drop a shortcut onto another or hold it and choose **Create folder**. Open the folder, tap its title, enter up to 40 characters and tap the checkmark. Use **Add to folder** to pick more apps.
+- Hold a member for **Move to Home** or **Remove from folder**. The last member becomes a shortcut. Moving a whole folder onto an occupied cell swaps positions. Removing a shortcut leaves the app installed.
+- Tap one of the four empty dock slots to fill it. Hold a favorite to replace or remove it. Choosing an existing favorite moves it to the selected slot.
+
+### Widgets
+
+Tap **⊕ below the gear** and search by widget or app name. Select a widget, approve Android’s request if prompted and complete any setup the provider opens. Available widgets depend on installed apps and device support.
+
+Up to 12 full-width widgets stack below the clock. Tap **⋮** on a widget to change its height (96–400 dp), move it up or down, or remove it.
+
+### Home style
+
+Tap the gear or hold an empty area. These settings apply inside Glade.
+
+- Choose from eight icon shapes and sizes from 40 to 64 dp, with original colors or **Themed icons**. Three panel shapes style the clock, dock, folder window and widgets.
+- Choose Material You system colors on Android 12+, one of six swatches or a custom RGB value such as `#4267C5`. Older versions default to green. Glade uses monochrome artwork on Android 13+ when available. Local two-tone conversion can simplify fine details. Turn off **Themed icons** to restore original colors.
+- Toggle app names and the dock background. Choose an automatic grid or 3–6 columns. Glade reduces the count on narrow screens.
+- The preview uses your favorites and fills gaps with other apps. **Apply** saves locally. **Cancel** or Back discards the preview. **Reset** restores the default draft without clearing favorites or shortcuts.
 
 ## Build and install
 
@@ -27,20 +65,9 @@ Use JDK 17 or 21, Android SDK Platform 35, Build Tools 35.0.0 and Platform Tools
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Open Glade from your existing launcher to try it. To make it your home screen, tap the gear and **Choose default launcher → Glade Home**. Choose your previous launcher in the same menu to switch back. Menu names vary by device.
-
-## Controls
-
-- Tap the gear or long-press an empty area. Switch on **Themed icons** for two-tone icons in both the dock and the app drawer. Choose system colors, one of six swatches or your own RGB hex value. The selected hue produces light and dark shades to keep icons legible.
-- Pick a circle, rounded square or tile when themed icons are on. Original mode preserves app artwork. Set icon size (40–64 dp), app names, a dock background, and an adaptive grid or 3–6 columns. Glade reduces the count if needed to fit the icons.
-- The preview uses your favorites and fills any gaps with other apps. **Apply** saves on this device. **Cancel** or Back discards the preview. **Reset** restores the default draft without clearing favorites.
-- Swipe up or tap the arrow to see apps. Search by any part of the name.
-- Tap an empty dock slot to fill it. Long-press a favorite to replace or remove it. Choosing an existing favorite moves it to the selected slot.
-- Long-press a drawer app for App Info or Uninstall. Android handles confirmation and may prevent removal of protected apps.
-
 ## Scope and distribution
 
-The app queries MAIN/LAUNCHER activities for the current Android user, excluding Glade itself. It preserves separate launchable activities within one package. Work profiles and private spaces are outside this implementation. Dock choices are local component identifiers. The app has no network permission. It requests QUERY_ALL_PACKAGES for broad visibility and REQUEST_DELETE_PACKAGES for system-mediated removal. The manifest scopes a lint exception for QueryAllPackagesPermission to that declaration. Before Play distribution, review restricted-permission eligibility and declaration requirements. Consider scoped package visibility if broad access is unnecessary.
+The app queries MAIN/LAUNCHER activities for the current Android user, excluding Glade itself. It preserves separate launchable activities within one package. Work profiles and private spaces are outside this implementation. Glade stores component names, folder titles, widget IDs, sizes and appearance settings locally. The manifest declares BIND_APPWIDGET. Glade asks Android to show its consent screen when binding needs approval. The app has no network permission. It requests QUERY_ALL_PACKAGES for broad visibility and REQUEST_DELETE_PACKAGES for system-mediated removal. The manifest scopes a lint exception for QueryAllPackagesPermission to that declaration. Before Play distribution, review restricted-permission eligibility and declaration requirements. Consider scoped package visibility if broad access is unnecessary.
 
 Release uses `dev.glade.launcher.home`, separate from the original debug package `dev.glade.launcher`. The two apps have independent settings. The unsigned build is at `app/build/outputs/apk/release/app-release-unsigned.apk`. Sign it with your own key for a personal build. Updates require the same package and signing certificate. No private keys are distributed with this project.
 
@@ -49,7 +76,9 @@ Release uses `dev.glade.launcher.home`, separate from the original debug package
 1. On API 26–30 and 31+, check wallpaper visibility, day/night contrast, date rollover, battery updates, rotation, large fonts and system navigation insets.
 2. Open the drawer from blank space and over the dock. Check scrolling, keyboard dismissal, Back and Home. Launch two activities from the same package.
 3. Move and remove favorites, restart the process and confirm the saved order. Install, update and remove a test app while Glade is active. Verify cancellation of uninstall leaves the app available.
-4. Profile drawer scrolling and app refresh on a low-memory device with a large app library.
+4. Drag a shortcut from the drawer, create and rename a folder, then move one app out. Check the saved layout after a restart.
+5. Add two widgets, including one with a setup screen. Resize, reorder and remove them. Check that cancelling setup leaves no placeholder.
+6. Profile drawer scrolling and app refresh on a low-memory device with a large app library.
 
 ## License
 

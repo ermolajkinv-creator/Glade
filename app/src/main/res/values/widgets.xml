@@ -1,0 +1,11 @@
+<resources>
+    <string name="widget_heading">Add a widget</string>
+    <string name="widget_close">Close widget picker</string>
+    <string name="widget_tip">Choose a widget from an installed app. Android may ask for permission to place it on your home screen.</string>
+    <string name="widget_search">Find a widget or app</string>
+    <string name="widget_empty">No home screen widgets are available. Install an app that provides widgets and try again.</string>
+    <string name="widget_no_match">No matching widgets</string>
+    <string name="widget_missing">Widget unavailable. Remove it or reinstall its app.</string>
+    <string name="widget_setup_failed">Couldn’t add this widget. Try again or choose another one.</string>
+    <string name="widget_no_room">Remove a widget to make room.</string>
+</resources>

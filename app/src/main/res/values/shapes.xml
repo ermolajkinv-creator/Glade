@@ -1,0 +1,12 @@
+<resources>
+    <string name="shape_squircle">Squircle</string>
+    <string name="shape_flower">Flower</string>
+    <string name="shape_clover">Clover</string>
+    <string name="shape_diamond">Diamond</string>
+    <string name="shape_leaf">Leaf</string>
+    <string name="panel_style">Panel shape</string>
+    <string name="panel_rounded">Classic</string>
+    <string name="panel_compact">Compact</string>
+    <string name="panel_leaf">Asymmetric</string>
+    <string name="panel_scope">Applies to the dock, folders, clock and widgets.</string>
+</resources>

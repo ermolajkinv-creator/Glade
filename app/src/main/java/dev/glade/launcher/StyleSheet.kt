@@ -5,6 +5,14 @@ package dev.glade.launcher
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -20,8 +28,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +54,10 @@ internal fun StyleSheet(state: LauncherState, model: LauncherViewModel, dismiss:
     var hex by rememberSaveable { mutableStateOf("") }
     val invalid = custom && parseRGB(hex) == null
     val context = LocalContext.current
+    // Keep the preview in sight while scrolling on phones. Give that space back
+    // to the controls in landscape, under the keyboard or with large text.
+    val pinPreview = LocalConfiguration.current.screenHeightDp >= 540 &&
+        LocalDensity.current.fontScale <= 1.35f && !WindowInsets.isImeVisible
     GladeTheme(draft) {
         val colors = MaterialTheme.colorScheme
         ModalBottomSheet(
@@ -59,9 +75,12 @@ internal fun StyleSheet(state: LauncherState, model: LauncherViewModel, dismiss:
                         Text(stringResource(R.string.reset))
                     }
                 }
+                if (pinPreview) Box(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
+                    IconPreview(state, model)
+                }
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 10.dp)) {
-                    IconPreview(state, model)
+                    if (!pinPreview) IconPreview(state, model)
                     Toggle(R.string.themed, draft.themed) { edit(draft.copy(themed = it)) }
                     Section(R.string.color)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,25 +120,7 @@ internal fun StyleSheet(state: LauncherState, model: LauncherViewModel, dismiss:
                             modifier = Modifier.fillMaxWidth(), isError = invalid,
                             supportingText = { if (invalid) Text(stringResource(R.string.hex_hint)) })
                     }
-                    if (draft.themed) {
-                        Section(R.string.shape)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            IconShape.entries.forEach { shape ->
-                                val label = when (shape) {
-                                    IconShape.CIRCLE -> R.string.circle
-                                    IconShape.SOFT -> R.string.soft
-                                    IconShape.TILE -> R.string.tile
-                                }
-                                FilterChip(selected = draft.shape == shape,
-                                    onClick = { edit(draft.copy(shape = shape)) },
-                                    label = { Text(stringResource(label)) },
-                                    leadingIcon = {
-                                        Box(Modifier.size(16.dp).background(colors.primary,
-                                            RoundedCornerShape(shape.cornerPercent)))
-                                    })
-                            }
-                        }
-                    }
+                    ShapeOptions(draft, ::edit)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
                         Section(R.string.size)
@@ -162,22 +163,86 @@ internal fun StyleSheet(state: LauncherState, model: LauncherViewModel, dismiss:
 }
 
 @Composable
+private fun ShapeOptions(draft: Appearance, edit: (Appearance) -> Unit) {
+    Section(R.string.shape)
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        IconShape.entries.forEach { shape ->
+            val label = when (shape) {
+                IconShape.CIRCLE -> R.string.circle
+                IconShape.SOFT -> R.string.soft
+                IconShape.TILE -> R.string.tile
+                IconShape.SQUIRCLE -> R.string.shape_squircle
+                IconShape.FLOWER -> R.string.shape_flower
+                IconShape.CLOVER -> R.string.shape_clover
+                IconShape.DIAMOND -> R.string.shape_diamond
+                IconShape.LEAF -> R.string.shape_leaf
+            }
+            val option = draft.copy(shape = shape)
+            ShapeOption(label, option.iconShape(), draft.shape == shape) { edit(option) }
+        }
+    }
+    Section(R.string.panel_style)
+    Text(stringResource(R.string.panel_scope), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        PanelShape.entries.forEach { panel ->
+            // Proportional corners keep each miniature distinct at just 22 dp.
+            val (label, sample) = when (panel) {
+                PanelShape.ROUNDED -> R.string.panel_rounded to RoundedCornerShape(34)
+                PanelShape.COMPACT -> R.string.panel_compact to RoundedCornerShape(14)
+                PanelShape.LEAF -> R.string.panel_leaf to RoundedCornerShape(42, 12, 42, 12)
+            }
+            ShapeOption(label, sample, draft.panel == panel, wide = true) { edit(draft.copy(panel = panel)) }
+        }
+    }
+}
+
+@Composable
+private fun ShapeOption(label: Int, mask: Shape, selected: Boolean, wide: Boolean = false, change: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val scale by animateFloatAsState(if (selected) 1f else .83f,
+        spring(dampingRatio = .58f, stiffness = 520f), label = "Shape selection")
+    FilterChip(selected = selected, onClick = change, label = { Text(stringResource(label)) },
+        leadingIcon = {
+            Box(Modifier.size(if (wide) 32.dp else 22.dp, 22.dp)
+                .scale(scale).background(colors.primary, mask), contentAlignment = Alignment.Center) {
+                if (selected) Icon(Icons.Default.Check, null, Modifier.size(14.dp), tint = colors.onPrimary)
+            }
+        })
+}
+
+@Composable
 private fun IconPreview(state: LauncherState, model: LauncherViewModel) {
     val style = LocalAppearance.current
-    val colors = MaterialTheme.colorScheme
     val entries = remember(state.apps, state.slots) {
         val favorites = state.slots.mapNotNull { id -> state.apps.find { it.id == id } }
         (favorites + state.apps.take(SLOT_COUNT)).distinctBy { it.id }.take(SLOT_COUNT)
     }
     val desc = stringResource(R.string.preview)
-    Row(Modifier.fillMaxWidth().semantics { contentDescription = desc }
-        .background(if (style.dock) colors.surfaceContainerHigh else colors.surface, RoundedCornerShape(28.dp))
-        .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        repeat(SLOT_COUNT) { i ->
-            Box(Modifier.weight(1f).height(64.dp), contentAlignment = Alignment.Center) {
-                val entry = entries.getOrNull(i)
-                if (entry == null) Icon(Icons.Default.Add, null)
-                else AppIcon(entry, model, null)
+    AnimatedContent(
+        targetState = style.copy(columns = 0, labels = true),
+        transitionSpec = {
+            (fadeIn(tween(190)) + scaleIn(tween(230), initialScale = .94f)) togetherWith fadeOut(tween(150))
+        },
+        label = "Dock preview",
+        modifier = Modifier.semantics { contentDescription = desc }
+    ) { sample ->
+        GladeTheme(sample) {
+            val colors = MaterialTheme.colorScheme
+            Row(Modifier.fillMaxWidth()
+                .background(if (sample.dock) colors.surfaceContainerHigh else colors.surface, sample.panelShape())
+                .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(SLOT_COUNT) { i ->
+                    Box(Modifier.weight(1f).height(64.dp), contentAlignment = Alignment.Center) {
+                        val entry = entries.getOrNull(i)
+                        if (entry == null) {
+                            Box(Modifier.size(sample.size.dp).background(colors.primaryContainer, sample.iconShape()),
+                                contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Add, null, tint = colors.onPrimaryContainer)
+                            }
+                        } else AppIcon(entry, model, null)
+                    }
+                }
             }
         }
     }

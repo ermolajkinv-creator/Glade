@@ -24,6 +24,7 @@ class AppEntry(val component: ComponentName, val label: String, val info: Resolv
 
 internal data class LauncherState(
     val appearance: Appearance = Appearance(),
+    val desktop: Desktop = Desktop(),
     val apps: List<AppEntry> = emptyList(),
     val slots: List<String?> = List(SLOT_COUNT) { null },
     val date: LocalDate = LocalDate.now(),
@@ -54,7 +55,8 @@ internal fun <T> List<T>.matching(query: String, label: (T) -> String): List<T> 
 }
 
 class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
-    private val mutable = MutableStateFlow(LauncherState())
+    private val layout = app.getSharedPreferences("workspace", Context.MODE_PRIVATE)
+    private val mutable = MutableStateFlow(LauncherState(desktop = Desktop.decode(layout.getString("layout", null))))
     internal val state = mutable.asStateFlow()
     private val prefs by lazy { app.getSharedPreferences("dock", Context.MODE_PRIVATE) }
     private data class IconKey(val entry: AppEntry, val pixels: Int, val ink: Int?, val paper: Int)
@@ -72,6 +74,18 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             when (intent.action) {
                 Intent.ACTION_BATTERY_CHANGED -> intent.charge()?.let { charge ->
                     mutable.update { it.copy(battery = charge) }
+                }
+                Intent.ACTION_PACKAGE_REMOVED -> {
+                    if (!intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
+                        intent.data?.schemeSpecificPart?.let { pkg ->
+                            editDesktop { current ->
+                                current.cells.values.flatMap { it.apps }
+                                    .filter { it.substringBefore('/') == pkg }
+                                    .fold(current) { home, id -> home.without(id) }
+                            }
+                        }
+                    }
+                    refresh()
                 }
                 Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED -> mutable.update { it.copy(date = LocalDate.now()) }
@@ -147,6 +161,18 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
                 mutable.update { it.copy(loading = false, failed = true) }
             }
         }
+    }
+
+    // Workspace actions, including widget results, always run on the main thread.
+    // apply() updates the shared in-memory snapshot before queuing the disk write.
+    @androidx.annotation.MainThread
+    internal fun editDesktop(change: (Desktop) -> Desktop): Boolean {
+        val old = state.value.desktop
+        val updated = change(old)
+        if (updated == old) return false
+        layout.edit { putString("layout", updated.encode()) }
+        mutable.update { it.copy(desktop = updated) }
+        return true
     }
 
     fun setFavorite(slot: Int, entry: AppEntry?) {

@@ -1,0 +1,24 @@
+<resources>
+    <string name="add_apps">Добавить приложения</string>
+    <string name="drag_tip">Или зажми значок в списке приложений и перетащи сюда</string>
+    <string name="pin">На рабочий стол</string>
+    <string name="unpin">Убрать с рабочего стола</string>
+    <string name="make_folder">Создать папку</string>
+    <string name="add_to_folder">Добавить в папку</string>
+    <string name="edit_folder">Открыть папку</string>
+    <string name="folder">Папка</string>
+    <string name="folder_title">Название папки</string>
+    <string name="rename">Переименовать</string>
+    <string name="extract">Перенести на рабочий стол</string>
+    <string name="remove_member">Убрать из папки</string>
+    <string name="no_space">На рабочем столе нет места</string>
+    <string name="already_here">Ярлык уже добавлен</string>
+    <string name="actions">Действия</string>
+    <string name="edit_widget">Настроить виджет</string>
+    <string name="taller">Увеличить высоту</string>
+    <string name="shorter">Уменьшить высоту</string>
+    <string name="higher">Переместить выше</string>
+    <string name="lower">Переместить ниже</string>
+    <string name="remove_widget">Убрать виджет</string>
+    <string name="hide_drawer">Закрыть список приложений</string>
+</resources>

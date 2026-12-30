@@ -1,6 +1,7 @@
 package dev.glade.launcher
 
-internal enum class IconShape(val cornerPercent: Int) { CIRCLE(50), SOFT(28), TILE(12) }
+internal enum class IconShape { CIRCLE, SOFT, TILE, SQUIRCLE, FLOWER, CLOVER, DIAMOND, LEAF }
+internal enum class PanelShape { ROUNDED, COMPACT, LEAF }
 
 internal data class Appearance(
     val themed: Boolean = false,
@@ -9,16 +10,18 @@ internal data class Appearance(
     val size: Int = 52,
     val columns: Int = 0, // Responsive grid
     val labels: Boolean = true,
-    val dock: Boolean = true
+    val dock: Boolean = true,
+    val panel: PanelShape = PanelShape.ROUNDED
 ) {
     // Shared by local preferences and Android's saved state for an unapplied draft.
-    fun encode() = listOf(1, themed, accent ?: "", shape.name, size, columns, labels, dock)
+    fun encode() = listOf(2, themed, accent ?: "", shape.name, size, columns, labels, dock, panel.name)
         .joinToString("|")
 
     companion object {
         fun decode(encoded: String?): Appearance {
             val p = encoded?.split('|') ?: return Appearance()
-            if (p.size != 8 || p[0] != "1") return Appearance()
+            // Version 1 (Glade 1.1) ended at the dock visibility flag.
+            if (!(p.size == 8 && p[0] == "1" || p.size == 9 && p[0] == "2")) return Appearance()
             return Appearance(
                 themed = p[1].toBooleanStrictOrNull() ?: false,
                 accent = p[2].toIntOrNull()?.takeIf { it in 0..0xFFFFFF },
@@ -26,7 +29,8 @@ internal data class Appearance(
                 size = p[4].toIntOrNull()?.takeIf { it in 40..64 } ?: 52,
                 columns = p[5].toIntOrNull()?.takeIf { it in 3..6 } ?: 0,
                 labels = p[6].toBooleanStrictOrNull() ?: true,
-                dock = p[7].toBooleanStrictOrNull() ?: true
+                dock = p[7].toBooleanStrictOrNull() ?: true,
+                panel = PanelShape.entries.find { it.name == p.getOrNull(8) } ?: PanelShape.ROUNDED
             )
         }
     }

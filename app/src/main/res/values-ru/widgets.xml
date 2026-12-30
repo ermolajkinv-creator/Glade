@@ -1,0 +1,11 @@
+<resources>
+    <string name="widget_heading">Добавить виджет</string>
+    <string name="widget_close">Закрыть список виджетов</string>
+    <string name="widget_tip">Выбери виджет одного из приложений. Android может запросить разрешение на добавление виджета на рабочий стол.</string>
+    <string name="widget_search">Виджет или приложение</string>
+    <string name="widget_empty">Нет доступных виджетов. Установи приложение с виджетами и попробуй снова.</string>
+    <string name="widget_no_match">Виджеты не найдены</string>
+    <string name="widget_missing">Виджет недоступен. Убери его или переустанови приложение.</string>
+    <string name="widget_setup_failed">Не удалось добавить виджет. Попробуй снова или выбери другой.</string>
+    <string name="widget_no_room">Убери один из виджетов, чтобы освободить место.</string>
+</resources>
